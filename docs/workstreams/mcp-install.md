@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Guide | `setup-guides/mcp-setup/README.md` |
-| Current Step | Data 360 MCP — Step 2 (Create External Client App) |
+| Current Step | MCE MCP — Step 1 (Create Installed Package in Marketing Cloud) |
 | Status | In Progress |
 | Last Updated | 2026-07-03 |
 
@@ -11,7 +11,7 @@
 
 ## Context
 
-Installing MCP servers to give Claude Code direct access to Salesforce platforms. Three MCPs planned: Salesforce DX (local), Data 360 (hosted), MCE MCP (hosted).
+Installing MCP servers to give Claude Code direct access to Salesforce platforms. Two MCPs planned: Salesforce DX (local) and MCE MCP (hosted). Data 360 and other hosted Salesforce MCPs were evaluated and dropped due to excessive manual OAuth setup for minimal value.
 
 ---
 
@@ -29,56 +29,53 @@ Installing MCP servers to give Claude Code direct access to Salesforce platforms
 - `npx` not in PATH → fixed with full path `/opt/homebrew/bin/npx`
 - Missing toolset flag → fixed with `--dynamic-tools`
 
-### 2. Data 360 MCP (Hosted) — IN PROGRESS
+### 2. Data 360 MCP (Hosted) — SKIPPED ❌
 
-- [x] Step 1: Activate MCP servers in Setup (activated ALL 7 servers)
-  - URL: `https://storm-87f555d72a0e6b.my.salesforce-setup.com/lightning/setup/McpServer/home`
-  - Activated: `data-cloud-queries`, `sobject-all`, `sobject-reads`, `sobject-mutations`, `sobject-deletes`, `metadata-experts`, `salesforce-api-context`
-- [ ] **Step 2: Create External Client App (ECA)** ← START HERE
-  - Setup → App Manager → New Connected App → External Client App
-  - App Name: `Claude Code Data 360`
-  - Callback URL: `http://localhost:8082/callback`
-  - OAuth Scopes: `mcp_api`, `refresh_token`
-  - PKCE: ✅ Required
-  - Require Secret for Web Server Flow: ❌
-  - Require Secret for Refresh Token Flow: ❌
-  - Save → copy Consumer Key
-- [ ] Step 3: Add MCP to Claude Code via `claude mcp add`
-- [ ] Step 4: Authenticate (browser OAuth)
-- [ ] Step 5: Verify with SQL query
+**Why skipped:** Too much manual setup (External Client App + OAuth ceremony in browser) for minimal value. Data 360 only does read-only SQL queries against Data Cloud — same thing achievable via `sf` CLI or `mcp-adaptor` SOQL. OAuth kept failing with `OAUTH_APPROVAL_ERROR_GENERIC` even after correct configuration. Not worth the effort.
 
-**Plan:** One ECA may cover multiple hosted MCPs (`data-cloud-queries`, `metadata-experts`, `salesforce-api-context`). Test with data-cloud-queries first, then add others.
+**What was done (can be revisited later):**
+- Activated all 7 hosted MCP servers in Setup (they remain active)
+- Created ECA "Claude Code Data 360_v2" (ID: `0xIKa000000ChOq`) — still exists in org, can delete later
+- Consumer Key obtained but OAuth flow failed
 
-### 3. MCE MCP (Hosted) — NOT STARTED
+### 3. MCE MCP (Hosted) — IN PROGRESS ← CURRENT
 
-- [ ] Create Installed Package in MCE
-- [ ] Add MCP to Claude Code
-- [ ] Authenticate
-- [ ] Verify
+**Value:** High — direct programmatic access to Data Extensions, Journeys, Emails, Automations, Contacts, SMS. This is core to demo-building automation.
+
+**Setup steps:**
+- [ ] **Step 1: Create Installed Package in MCE** ← START HERE
+  - Log into Marketing Cloud Engagement
+  - Setup → Apps → Installed Packages → New
+  - Name: `Claude Code MCP`
+  - Add Component → API Integration → Public App
+  - Set temporary Redirect URI: `https://placeholder.com` → Save
+  - Copy **Client ID** and note **Tenant ID** (MID/Business Unit ID)
+  - Update Redirect URI to: `https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/{TENANT_ID}/c/{CLIENT_ID}/api/mcp/oauth/callback`
+  - Set scopes: Data Extensions, Journeys, Automations, Email, Contacts, SMS — all Read & Write
+  - Save
+- [ ] Step 2: Add MCP to Claude Code
+  - Run from project dir: `claude mcp add mce-mcp --transport http "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/{TENANT_ID}/c/{CLIENT_ID}/api/mcp"`
+- [ ] Step 3: Authenticate (browser OAuth via `/mcp`)
+- [ ] Step 4: Verify (e.g. "List all data extensions")
 
 ---
 
-## Servers Activated (Reference)
+## Decisions Log
 
-All activated at: Setup → API Catalog → MCP Servers
-
-| Server | Tools | Purpose | Install? |
-|---|---|---|---|
-| `data-cloud-queries` | 2 | SQL against unified DC profiles | ✅ Yes — primary Data 360 |
-| `metadata-experts` | 1 | Rich schema context for AI | ✅ Yes — helps AI understand org |
-| `salesforce-api-context` | 6 | API capability discovery | ✅ Yes — helps AI know what's possible |
-| `sobject-all` | 11 | Full CRUD + SOQL + SOSL | ⚠️ Maybe — redundant with DX MCP |
-| `sobject-reads` | 6 | Read-only queries | ⚠️ Maybe — redundant |
-| `sobject-mutations` | 9 | Create + update | ⚠️ Maybe — redundant |
-| `sobject-deletes` | 8 | Delete only | ⚠️ Maybe — redundant |
+| Decision | Reasoning |
+|---|---|
+| Skip Data 360 MCP | Read-only SQL, redundant with existing tools, OAuth setup too painful |
+| Skip other hosted SObject MCPs | Redundant with `salesforce-dx` + `mcp-adaptor` already installed |
+| Keep MCE MCP | High value — directly builds demo content (journeys, emails, DEs) |
+| Hosted MCPs can't be automated | All require browser OAuth — limits programmatic app vision for now |
 
 ---
 
 ## Notes
 
-### 2026-07-03 Session
-- Salesforce DX MCP fully installed and working in CLI
-- Confirmed it only works in Claude Code CLI (not hosted/cloud sessions)
-- All 7 hosted MCP servers activated in Setup
-- `metadata-experts` and `salesforce-api-context` identified as valuable for AI-assisted demo building
-- Next session: Create ECA and connect hosted MCPs
+### 2026-07-03 Session (continued)
+- Data 360 killed after OAuth failure + low value assessment
+- Removed `data-360` from `.mcp.json`
+- MCE MCP is next — requires Marketing Cloud access (not Salesforce Setup)
+- MCE MCP uses Installed Package auth (different from ECA) — may be smoother
+- Need to confirm: do we have MC Engagement access on this SDO?
