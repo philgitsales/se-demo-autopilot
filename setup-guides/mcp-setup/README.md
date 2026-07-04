@@ -24,7 +24,7 @@ There are two types:
 | MCP Server | Type | Priority | What it gives you |
 |------------|------|----------|-------------------|
 | [Salesforce DX MCP](#1-salesforce-dx-mcp-local) | Local | 1 - Install first | 60+ tools: SOQL, metadata deploy/retrieve, Apex tests, permission sets, DevOps |
-| [MCE MCP Server](#2-marketing-cloud-engagement-mcp-hosted) | Hosted | 2 - High value | Data Extensions CRUD, Journeys, Automations, Email, SMS, Contacts |
+| [MCE MCP Server](#2-marketing-cloud-engagement-mcp-hosted) | Hosted | 2 - INSTALLED ✅ | Data Extensions CRUD, Journeys, Automations, Email, SMS, Contacts (90+ tools) |
 | [Data 360 MCP](#3-data-360-mcp-hosted) | Hosted | 3 - High value | SQL queries against unified Data Cloud profiles |
 
 ### Not Installing (and why)
@@ -213,100 +213,180 @@ Project MCPs (/path/to/se-demo-autopilot/.mcp.json)
 
 ---
 
-## 2. Marketing Cloud Engagement MCP (Hosted)
+## 2. Marketing Cloud Engagement MCP (Hosted) — INSTALLED & WORKING
 
 **Official Setup Guide**: [Set Up the MCP Server — MCE MCP](https://developer.salesforce.com/docs/marketing/mce-mcp/guide/mce-mcp-setup.html)
 **Overview**: [MCP Server for Marketing Cloud Engagement](https://developer.salesforce.com/docs/marketing/mce-mcp/guide/mce-mcp.html)
 **Tool Reference**: [MCE MCP Tool Reference](https://developer.salesforce.com/docs/marketing/mce-mcp/references)
 **GA Announcement**: [The MCP Server for MCE is Now GA](https://developer.salesforce.com/blogs/2026/06/the-mcp-server-for-marketing-cloud-engagement-is-now-ga)
+**Status**: ✅ Connected (July 2026)
+**Business Unit**: MedVet (MID `523019897`)
 
 ### What it is
 
 A **Salesforce-hosted** MCP server (no local install). It exposes MCE capabilities as tools that Claude Code calls over HTTPS. Does NOT require Agentforce — it's standalone and works with any MCP-compatible client.
 
-### What it exposes
+### What it exposes (90+ tools)
 
 - Data Extensions (full CRUD + querying records)
-- Journeys (build, publish, pause, stop, update, manage contacts)
+- Journeys (build, publish, pause, stop, update, manage contacts, insert contacts)
 - Automations (create, run, validate SQL Query activities)
-- Email (create/update emails, templates, Content Builder assets)
-- SMS (create keywords, definitions, send transactional messages)
-- Push notifications
-- Contacts (retrieve keys, subscription status, attributes)
-- Utilities (describe schemas, retrieve subscriber lists, sender profiles, time zones)
+- Email (create/update emails, templates, Content Builder assets, send definitions, transactional sends)
+- SMS (create keywords, definitions, send transactional/outbound messages)
+- Push notifications (send, check opt-in status)
+- Contacts (retrieve keys, subscription status, attributes, update attributes)
+- Event definitions (create, fire events, API event triggers, data extension triggers)
+- Journey activities (email, SMS, decision splits, random splits, wait, Einstein STO, engagement frequency)
+- Utilities (describe schemas, retrieve subscriber lists, sender profiles, time zones, SQL queries)
 
-### Step 1: Create Installed Package in MCE (Manual — UI)
+### Our Working Config
+
+Stored in `~/.claude.json` under the project key:
+
+```json
+{
+  "mce-mcp": {
+    "type": "http",
+    "url": "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/mcmn8m8yvnsgn6fnl3jft2xmc6s4/c/6c4pbqvi8tpc3xt3niv4ybzi/api/mcp"
+  }
+}
+```
+
+### Key Values (Our Org)
+
+| Value | What it is | Where to find it |
+|-------|-----------|-----------------|
+| `mcmn8m8yvnsgn6fnl3jft2xmc6s4` | Tenant ID (MC subdomain) | Installed Package → API Integration → "Authentication Base URI" — it's the subdomain portion |
+| `6c4pbqvi8tpc3xt3niv4ybzi` | Client ID | Installed Package → API Integration → "Client Id" |
+| `523019897` | MID (numeric Business Unit ID) | MC Setup → Company Settings → Company Information, or via API: `GET /platform/v1/tokenContext` → `enterprise.id` |
+
+### Step-by-Step Install (What We Actually Did)
+
+#### Step 1: Create Installed Package in MCE (Manual — UI)
 
 1. Log into Marketing Cloud Engagement
-2. Navigate to **Setup** → **Apps** → **Installed Packages** → click **New**
-3. Give it a name (e.g., "Claude Code MCP")
-4. Click **Add Component** → select **API Integration**
-5. Select **Public App** as the integration type
-6. In **Redirect URIs**, enter a temporary placeholder (e.g., `https://placeholder.com`), then **Save**
-7. Copy your **Client ID** and note your **Tenant ID** (this is your MID/Business Unit ID)
-8. Now update the Redirect URI to the correct value:
-   ```
-   https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/{YOUR_TENANT_ID}/c/{YOUR_CLIENT_ID}/api/mcp/oauth/callback
-   ```
-   (Replace `{YOUR_TENANT_ID}` and `{YOUR_CLIENT_ID}` with your actual values)
-   > **Note**: The canvas reference shows a shortened form (`{tenantId}/c/{clientId}/api/mcp/oauth/callback`). The full URL above includes the MCP server host prefix and is what you should actually enter.
-9. Set **permission scopes** — select all capabilities you need:
-   - Data Extensions: Read and Write
-   - Journeys: Read and Write
-   - Automations: Read and Write
-   - Email: Read and Write
-   - Contacts: Read and Write
-   - SMS: Read and Write (if applicable)
-10. **Save** the package
+2. Click the **gear icon** (top right) → **Setup**
+3. In the left nav, go to **Platform Tools** → **Apps** → **Installed Packages**
+4. Click **New**
+5. Enter name: `Claude Code MCP` → click **Save**
+6. On the package detail page, click **Add Component**
+7. Select **API Integration** → click **Next**
+8. Select **Public App** → click **Next**
+9. On the "Set Public App Properties" page:
+   - **Redirect URIs**: Enter a temporary placeholder `https://placeholder.com`
+   - **Offline Access**: Check ✅ (already checked by default)
+   - **Refresh Token Lifetime**: Set to **60 days** (custom)
+   - **Scope**: Check **ALL** boxes in every section:
+     - CHANNELS: Email (Read, Write, Send), OTT (Read, Send), Push (Read, Write, Send), SMS (Read, Write, Send), Social (Read, Write, Publish, Post), Web (Read, Write, Publish)
+     - ASSETS: Documents and Images (Read, Write), Saved Content (Read, Write)
+     - AUTOMATION: Automations (Read, Write, Execute), Journeys (Read, Write, Execute, Activate/Stop/Pause/Resume/Send/Schedule, Delete)
+     - Plus all additional sections below the fold (Audiences, Contacts, Data Extensions, Lists, Market Audience, etc.)
+   - Click **Save**
+10. You're now on the package detail page. Note these values:
+    - **Client Id** — shown under API Integration (e.g., `6c4pbqvi8tpc3xt3niv4ybzi`)
+    - **Authentication Base URI** — e.g., `https://mcmn8m8yvnsgn6fnl3jft2xmc6s4.auth.marketingcloudapis.com/`
+    - The **Tenant ID** for the MCP URL is the **subdomain** from that Authentication Base URI — i.e., `mcmn8m8yvnsgn6fnl3jft2xmc6s4`
 
-### Step 2: Add to Claude Code
+    > ⚠️ **CRITICAL**: The Tenant ID is the MC **subdomain** (e.g., `mcmn8m8yvnsgn6fnl3jft2xmc6s4`), **NOT** the numeric MID (`523019897`). Using the numeric MID will cause `ERR_NAME_NOT_RESOLVED` because it tries to resolve `{MID}.auth.marketingcloudapis.com` which doesn't exist as a DNS entry.
 
-Run this command in your terminal (replace the placeholders):
+11. Click **Edit** on the API Integration component
+12. Update the **Redirect URI** to the correct value:
+    ```
+    https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/{TENANT_SUBDOMAIN}/c/{CLIENT_ID}/api/mcp/oauth/callback
+    ```
+    For our org:
+    ```
+    https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/mcmn8m8yvnsgn6fnl3jft2xmc6s4/c/6c4pbqvi8tpc3xt3niv4ybzi/api/mcp/oauth/callback
+    ```
+13. Click **Save**
+
+#### Step 2: Add to Claude Code (CLI)
 
 ```bash
-claude mcp add mce-mcp --transport http "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/{YOUR_TENANT_ID}/c/{YOUR_CLIENT_ID}/api/mcp"
+claude mcp add mce-mcp --transport http "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/{TENANT_SUBDOMAIN}/c/{CLIENT_ID}/api/mcp"
+```
+
+For our org:
+```bash
+claude mcp add mce-mcp --transport http "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/mcmn8m8yvnsgn6fnl3jft2xmc6s4/c/6c4pbqvi8tpc3xt3niv4ybzi/api/mcp"
 ```
 
 > **EU orgs**: Use `sfdc-yzvdd4` instead of `sfdc-yfeipo`:
 > ```
-> https://mai-mce-mcp-cdp1.sfdc-yzvdd4.svc.sfdcfc.net/t/{TENANT_ID}/c/{CLIENT_ID}/api/mcp
+> https://mai-mce-mcp-cdp1.sfdc-yzvdd4.svc.sfdcfc.net/t/{TENANT_SUBDOMAIN}/c/{CLIENT_ID}/api/mcp
 > ```
 
-### Step 3: Authenticate (Manual — Browser)
+This adds the config to `~/.claude.json` under the project key.
 
-1. In Claude Code, run: `/mcp`
-2. Select `mce-mcp` from the list
-3. Click **Authenticate**
-4. A browser window opens — log in with your MCE credentials and click **Allow**
-5. The connection should now show as authenticated
+#### Step 3: Authenticate (Manual — Browser)
 
-### Step 4: Verify
+1. **Restart Claude Code** (the MCP connection is established at startup — changes to the URL won't take effect in an existing session)
+2. In Claude Code, run: `/mcp`
+3. Select `mce-mcp` from the list
+4. Click **Authenticate**
+5. A browser window opens at `{TENANT_SUBDOMAIN}.auth.marketingcloudapis.com` — log in with your MCE credentials and click **Allow**
+6. The browser redirects to `localhost` to complete the OAuth flow
+7. Back in Claude Code, the MCP should show as connected with 90+ tools
 
-Ask Claude Code something like:
+> If the browser shows a connection error on the localhost redirect page, copy the full URL from the address bar and provide it to Claude — it can call `complete_authentication` manually with the URL.
+
+#### Step 4: Verify
+
+Ask Claude Code:
 ```
-List all data extensions in my Marketing Cloud account
+Search for data extensions containing "contact"
 ```
 
-If it returns results, the MCP is working.
+If it returns results via the `sfmc_get_data_extensions` tool, the MCP is working.
+
+### Finding Your Tenant ID (the tricky part)
+
+The "Tenant ID" the MCP expects is your MC API **subdomain** — NOT the numeric MID. Here's how to find it:
+
+**Option A** — From the Installed Package page:
+- Look at the **Authentication Base URI** field under API Integration
+- It shows: `https://XXXXXXXXX.auth.marketingcloudapis.com/`
+- The `XXXXXXXXX` part is your Tenant ID
+
+**Option B** — From an existing Server-to-Server package:
+- If you already have MC REST API credentials (like we did in `config/.env`), the subdomain there IS your Tenant ID
+- Check your `MC_SUBDOMAIN` env var
+
+**Option C** — From the token context API:
+- If you have a working token, call `GET /platform/v1/tokenContext` to get the numeric MID (`enterprise.id`)
+- But note: the numeric MID is NOT the Tenant ID for the MCP URL
 
 ### Troubleshooting
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| "Authorization failed" | Redirect URI mismatch | Double-check the URI includes your exact tenant ID and client ID |
+| `ERR_NAME_NOT_RESOLVED` on `{NUMBER}.auth.marketingcloudapis.com` | Used numeric MID instead of subdomain as Tenant ID | Use the MC subdomain (from Authentication Base URI) as the tenant ID in the URL, not the numeric MID |
+| `ERR_NAME_NOT_RESOLVED` after fixing the URL | Claude Code session still using old cached MCP config | Restart Claude Code — MCP connections are established at startup |
+| "Authorization failed" | Redirect URI mismatch | The redirect URI in the Installed Package must exactly match: `https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/{TENANT_SUBDOMAIN}/c/{CLIENT_ID}/api/mcp/oauth/callback` |
+| Only `authenticate` and `complete_authentication` tools visible | OAuth not completed or session needs restart | Complete the browser OAuth flow, then restart Claude Code |
 | 401 after authenticating | Token scoped to wrong BU | Ensure the Installed Package is on the correct Business Unit |
-| Write operations fail (403) | Scopes not set correctly | Go to Installed Package → API Integration → verify Read **and Write** are checked |
+| Write operations fail (403) | Scopes not set correctly | Go to Installed Package → Edit API Integration → verify all scope checkboxes are checked |
 | Write fails despite correct scopes | Stale OAuth token | Disconnect and re-authenticate (`/mcp` → disconnect → reconnect) |
-| "ERR_NAME_NOT_RESOLVED" | Wrong MCP host for your environment | Use the US or EU URL as appropriate; QA environments have different hosts |
-| Permissions are per-package | Not per-user role | All access is controlled by the Installed Package scopes, not individual user permissions |
+| Connection error on localhost redirect | OAuth callback port mismatch or timing | Copy the full URL from the browser address bar and pass to `complete_authentication` |
+
+### What Didn't Work (Dead Ends)
+
+| Attempt | Why it failed |
+|---------|---------------|
+| Using numeric MID (`523019897`) as Tenant ID | DNS doesn't resolve — the MCP OAuth flow constructs `{tenantId}.auth.marketingcloudapis.com` so it MUST be the subdomain |
+| Not restarting Claude Code after URL fix | MCP connections are cached per session — config changes require restart |
+| Looking for MID on Installed Package page | MID isn't shown there — it's on Company Information or via API only |
+| Looking for MID on Business Units page | That page shows SF Org ID (starts with `00D`), not the MC MID |
 
 ### Known Limitations
 
 - No batch operations (one API call per object creation)
 - No folder creation tool (read-only for folder listing)
-- No wildcard search for Data Extensions (must provide search terms)
+- No wildcard search for Data Extensions (must provide exact search terms via `$search`)
 - For bulk work (100+ DEs), consider using REST/SOAP CLI instead
 - Multi-BU: token is scoped to the BU where the package was created
+- OAuth token expires after 60 days — will need re-authentication around September 2026
+- Must restart Claude Code after initial setup or any URL changes
 
 ---
 
@@ -439,7 +519,7 @@ All require an External Client App (ECA) with OAuth 2.0 + PKCE auth.
 | MCP | Type | Auth | Install Command |
 |-----|------|------|-----------------|
 | Salesforce DX | Local / CLI | SF CLI `org login` | Add to `.mcp.json` |
-| MCE MCP Server | Hosted | Installed Package + OAuth | `claude mcp add mce-mcp --transport http {URL}` |
+| MCE MCP Server | Hosted | Installed Package + OAuth | `claude mcp add mce-mcp --transport http {URL}` | ✅ Connected |
 | Data 360 | Hosted | ECA + OAuth | `claude mcp add data-360 --transport http {URL} --callback-port 8082 --client-id {KEY}` |
 
 ---

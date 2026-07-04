@@ -26,6 +26,7 @@
 
 | Tool | Guide | Status | Notes |
 |------|-------|--------|-------|
+| **MCP Servers** | [mcp-setup/README.md](mcp-setup/README.md) | ✅ Fully working | Salesforce DX MCP (local) ✅, MCE MCP (hosted) ✅, Data 360 (hosted) — skipped |
 | **Salesforce Docs Retrieval** | [salesforce-docs-retrieval.md](salesforce-docs-retrieval.md) | ✅ Fully working | READ THIS before fetching any SF documentation — article IDs are NOT guessable |
 
 ## Pending Platforms
