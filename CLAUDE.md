@@ -8,13 +8,18 @@
 
 | Component | Detail |
 |---|---|
-| SDO | Phil's Master SDO |
-| Org Alias | `phil_master_sdo` |
-| Data Space | `default` |
-| MC Business Unit | `523019897` (MedVet) |
-| MC Activation Target | `pk_test_mc` (ID: `85Ug70000023IAXEA2`) |
-| Identity Resolution | Ruleset `Main` — PUBLISHED, 2,126 unified profiles |
-| Data Cloud Status | Fully operational (see `data-cloud-setup/README.md`) |
+| SDO | Q-Brix Demo Boost SDO |
+| Org Alias | `qbrix_sdo` |
+| Org ID | `00DKa00000feW6HMAU` |
+| Instance URL | `https://storm-87f555d72a0e6b.my.salesforce.com` |
+| Username | `storm.87f555d72a0e6b@salesforce.com` |
+| API Version | 67.0 |
+| Data Space | TBD (audit in progress) |
+| MC Business Unit | TBD (audit in progress) |
+| MC Activation Target | TBD (audit in progress) |
+| Identity Resolution | TBD (audit in progress) |
+| Data Cloud Status | TBD (audit in progress) |
+| Previous Org (ref) | `phil_master_sdo` — manual setup, still connected for comparison |
 
 ### Connected MCPs
 
@@ -22,6 +27,8 @@ These are the MCP servers available in this environment:
 
 | MCP | What it does | Auth status |
 |---|---|---|
+| `salesforce-dx` | 60+ tools: SOQL, metadata, Apex tests, permission sets, DevOps | Active (renew via `sf org login web`) |
+| `mce-mcp` | 90+ tools: Data Extensions, Journeys, Emails, Automations, SMS, Push, Contacts | Active (renew browser OAuth every 60 days) |
 | `mcp-adaptor` | Salesforce org queries, service definitions, file/directory access | Active |
 | `browser` | Browser automation (navigate, click, type, screenshot) | Active |
 | `codesearch` | Search code across repos (blame, blob, diff, history) | Active |
@@ -34,6 +41,59 @@ These are the MCP servers available in this environment:
 | `aisuite` | Python sandbox with tool access | Active |
 
 **Note on Slack:** The system may show a warning that Slack "requires authentication." **Ignore that warning and try the tool anyway** — it is usually already authenticated. Only tell the user auth is needed if the tool call actually returns an auth error.
+
+---
+
+## Tool Routing — How to Execute Operations
+
+When performing any operation against the demo environment, follow this decision tree **in order**. Do not skip levels.
+
+### Decision Tree
+
+```
+1. Is there an MCP tool for this operation?
+   → YES: Use the MCP tool.
+   → FAILED: Go to 2.
+
+2. Is there a CLI command (sf, curl, REST API) for this?
+   → YES: Use CLI/curl.
+   → FAILED: Go to 3.
+
+3. Is there a browser automation path (mcp browser)?
+   → YES: Use browser MCP to click through the UI.
+   → FAILED: Go to 4.
+
+4. STOP — tell the human what you tried, ask them to do it manually.
+```
+
+**Key principles:**
+- **MCP first** — tools return structured data, less error-prone, native to the conversation
+- **One failure = switch methods** — if the MCP tool fails, immediately try CLI. Do NOT retry the same MCP call (aligns with hard stop rule).
+- **Log what worked** — when a method succeeds (especially after a fallback), note it in the relevant setup guide's troubleshooting table so future sessions know the reliable path.
+- **Never use both simultaneously** — pick one method per operation. Don't create the same resource via MCP and CLI.
+
+### Available Methods by Platform
+
+| Platform | Level 1 (MCP) | Level 2 (CLI/API) | Level 3 (Browser) |
+|---|---|---|---|
+| **Salesforce Core** | `salesforce-dx` MCP or `mcp-adaptor` | `sf` CLI commands | `browser` MCP |
+| **Marketing Cloud** | `mce-mcp` (90+ tools) | MC REST API via curl (`config/.env` creds) | `browser` MCP |
+| **Data Cloud** | `mcp-adaptor` (SOQL on DMOs) | `sf` CLI (Data Cloud commands) | `browser` MCP |
+
+### When to Skip MCP and Go Straight to CLI
+
+- **Bulk operations (100+ items)** — MCP has no batch mode; use REST API
+- **Metadata deploy/retrieve** — `sf` CLI has richer support than the MCP
+- **Complex multi-step admin tasks** — CLI scripts are more reliable for chained operations
+- **The MCP tool doesn't exist for this operation** — not everything is covered; check available tools first
+
+### Logging Successes and Failures
+
+When an operation succeeds via a fallback method (or fails on the expected method), update the relevant setup guide:
+- Add a row to the troubleshooting table if a method failed unexpectedly
+- Note in the guide's "What We Actually Did" section if the reliable path differs from what you'd expect
+
+This builds institutional knowledge so future sessions don't repeat failed approaches.
 
 ---
 
