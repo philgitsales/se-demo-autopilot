@@ -203,6 +203,14 @@ Project MCPs (/path/to/se-demo-autopilot/.mcp.json)
 | Works in CLI but not in claude.ai | Local MCPs can't spawn in hosted environments | Expected — use `mcp-adaptor` in hosted sessions |
 | Deprecation warnings on startup | Old dependencies in `@salesforce/mcp` | Harmless — ignore. MCP still works |
 
+### Token Renewal
+
+The Salesforce DX MCP reuses your SF CLI org session. These tokens expire periodically (varies, but typically after a few hours of inactivity or ~24 hours).
+
+**When it expires:** Tools will start timing out or returning auth errors.
+
+**How to renew:** Run `sf org login web --alias qbrix_sdo` in your terminal. No setup changes needed — just re-authenticate in the browser. The MCP picks up the new session automatically on the next tool call.
+
 ### What Didn't Work (Dead Ends)
 
 | Attempt | Why it failed |
@@ -378,6 +386,16 @@ The "Tenant ID" the MCP expects is your MC API **subdomain** — NOT the numeric
 | Looking for MID on Installed Package page | MID isn't shown there — it's on Company Information or via API only |
 | Looking for MID on Business Units page | That page shows SF Org ID (starts with `00D`), not the MC MID |
 
+### Token Renewal
+
+The MCE MCP uses OAuth with a **refresh token** (configured to 60 days). Day-to-day, the short-lived access token (~20 min) refreshes silently in the background — you won't notice it.
+
+**When the refresh token expires (~every 60 days):** The MCP will stop working and show only `authenticate`/`complete_authentication` tools instead of the full 90+ toolset.
+
+**How to renew:** `/mcp` → select `mce-mcp` → Authenticate → click Allow in the browser. That's it — no setup UI changes, no Installed Package edits, no `claude mcp add` needed. Everything else persists.
+
+**Next renewal due:** ~September 2026 (60 days from July 4, 2026)
+
 ### Known Limitations
 
 - No batch operations (one API call per object creation)
@@ -385,7 +403,6 @@ The "Tenant ID" the MCP expects is your MC API **subdomain** — NOT the numeric
 - No wildcard search for Data Extensions (must provide exact search terms via `$search`)
 - For bulk work (100+ DEs), consider using REST/SOAP CLI instead
 - Multi-BU: token is scoped to the BU where the package was created
-- OAuth token expires after 60 days — will need re-authentication around September 2026
 - Must restart Claude Code after initial setup or any URL changes
 
 ---
