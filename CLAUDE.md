@@ -44,35 +44,26 @@ These are the MCP servers available in this environment:
 
 ---
 
-## Tool Routing — How to Execute Operations
+## How to Execute Operations
 
-When performing any operation against the demo environment, follow this decision tree **in order**. Do not skip levels.
+This is the single decision flow for any task against the demo environment. Follow it top to bottom.
 
-### Decision Tree
+### Step 1: Understand the task
+
+Before executing anything:
+- Check `setup-guides/` and `docs/` for existing documentation on this operation
+- Check setup-guides' troubleshooting tables for known failures or preferred methods
+- For Data Cloud work, read `SKILLS.md` first
+
+### Step 2: Execute — method fallback chain
+
+Try methods in this order. **One failure = move to the next level.** Do not retry the same method.
 
 ```
-1. Is there an MCP tool for this operation?
-   → YES: Use the MCP tool.
-   → FAILED: Go to 2.
-
-2. Is there a CLI command (sf, curl, REST API) for this?
-   → YES: Use CLI/curl.
-   → FAILED: Go to 3.
-
-3. Is there a browser automation path (mcp browser)?
-   → YES: Use browser MCP to click through the UI.
-   → FAILED: Go to 4.
-
-4. STOP — tell the human what you tried, ask them to do it manually.
+Level 1 → MCP tool (structured, native to conversation)
+Level 2 → CLI / REST API (sf commands, curl with config/.env creds)
+Level 3 → Browser automation (browser MCP — click through UI)
 ```
-
-**Key principles:**
-- **MCP first** — tools return structured data, less error-prone, native to the conversation
-- **One failure = switch methods** — if the MCP tool fails, immediately try CLI. Do NOT retry the same MCP call (aligns with hard stop rule).
-- **Log what worked** — when a method succeeds (especially after a fallback), note it in the relevant setup guide's troubleshooting table so future sessions know the reliable path.
-- **Never use both simultaneously** — pick one method per operation. Don't create the same resource via MCP and CLI.
-
-### Available Methods by Platform
 
 | Platform | Level 1 (MCP) | Level 2 (CLI/API) | Level 3 (Browser) |
 |---|---|---|---|
@@ -80,24 +71,28 @@ When performing any operation against the demo environment, follow this decision
 | **Marketing Cloud** | `mce-mcp` (90+ tools) | MC REST API via curl (`config/.env` creds) | `browser` MCP |
 | **Data Cloud** | `mcp-adaptor` (SOQL on DMOs) | `sf` CLI (Data Cloud commands) | `browser` MCP |
 
-### When to Skip MCP and Go Straight to CLI
+**Skip straight to Level 2 when:**
+- Bulk operations (100+ items) — MCP has no batch mode
+- Metadata deploy/retrieve — `sf` CLI has richer support
+- Complex multi-step admin tasks — CLI scripts are more reliable for chained operations
+- The MCP tool doesn't exist for this operation
 
-- **Bulk operations (100+ items)** — MCP has no batch mode; use REST API
-- **Metadata deploy/retrieve** — `sf` CLI has richer support than the MCP
-- **Complex multi-step admin tasks** — CLI scripts are more reliable for chained operations
-- **The MCP tool doesn't exist for this operation** — not everything is covered; check available tools first
+### Step 3: If execution fails — research
 
-### Logging Successes and Failures
+If all execution methods fail and you don't know why:
 
-When an operation succeeds via a fallback method (or fails on the expected method), update the relevant setup guide:
-- Add a row to the troubleshooting table if a method failed unexpectedly
-- Note in the guide's "What We Actually Did" section if the reliable path differs from what you'd expect
+1. Search `setup-guides/` troubleshooting tables for the exact error
+2. Use `platform-docs-get` for official Salesforce docs (DO NOT use WebFetch/curl on SF docs — they return empty shells):
+   ```bash
+   python3 skills/platform-docs-get/scripts/extract_help_salesforce.py --url "<URL>" --stealth --pretty
+   python3 skills/platform-docs-get/scripts/extract_salesforce_doc.py --url "<URL>" --stealth --pretty
+   ```
+   Article IDs are NOT guessable — read `setup-guides/salesforce-docs-retrieval.md` for navigation.
+3. Search Slack (`slack_search_public_and_private`). Key channels: `#help-sell-mc-next`, `#help-csg-marketingcloud-next`
 
-This builds institutional knowledge so future sessions don't repeat failed approaches.
+### Step 4: Still stuck — ask the human
 
----
-
-## Rules
+**ASK THE HUMAN.** Tell them what you tried (which methods, in which order) and what failed. Wait for a response. Do NOT continue.
 
 ### ⛔ Hard Stop Rule (NON-NEGOTIABLE)
 
@@ -109,27 +104,24 @@ This means:
 - 2 button clicks go nowhere → STOP. Do not hunt for another button.
 - 2 approaches to the same problem fail → STOP.
 
-After stopping, follow the escalation below **in order**. Do not skip steps.
+The hard stop triggers Step 3 (research) or Step 4 (ask human). Never push past it.
 
-### Escalation (follow in order when stuck)
+### Logging — build institutional knowledge
 
-1. Check `setup-guides/` and `docs/` for existing project documentation
-2. Use `platform-docs-get` for official Salesforce docs (DO NOT use WebFetch/curl on SF docs — they return empty shells):
-   ```bash
-   python3 skills/platform-docs-get/scripts/extract_help_salesforce.py --url "<URL>" --stealth --pretty
-   python3 skills/platform-docs-get/scripts/extract_salesforce_doc.py --url "<URL>" --stealth --pretty
-   ```
-   Article IDs are NOT guessable — read `setup-guides/salesforce-docs-retrieval.md` for navigation.
-3. If docs don't answer it — search Slack (`slack_search_public_and_private`). Key channels: `#help-sell-mc-next`, `#help-csg-marketingcloud-next`
-4. If both fail — **ASK THE HUMAN**. Tell them what you tried and what failed. Wait for a response. Do NOT continue.
+When an operation succeeds via a fallback method (or fails on the expected method):
+- Add a row to the relevant setup guide's troubleshooting table
+- Note the reliable path in the guide's "What We Actually Did" section
+- Future sessions will check these tables in Step 1, so keep them accurate
+
+---
+
+## Rules
 
 **Always:**
 - NEVER commit credentials (`config/.env` is gitignored)
 - Read `setup-guides/` before starting work on any platform
 - Update `setup-guides/` with every discovery — these guides are the product
-- When something fails, check setup-guides' troubleshooting tables first
 - Keep demo content professional (use NTO, Cumulus Financial, etc.)
-- For Data Cloud work, read `SKILLS.md` first
 - Before delivering output, re-read the relevant rules/guides and verify compliance
 - After completing a step, feature, or discovery: update the workstream file and prompt the user to authorize a commit + push
 
