@@ -363,20 +363,79 @@ sf api request rest "/services/data/v64.0/ssot/query" -o qbrix_sdo --method POST
 
 ---
 
-### Phase 4 — Build a proof segment (prove the instance is segment-ready)
+### Phase 4 — Build a proof segment (prove the instance is segment-ready) ✅ COMPLETE 2026-07-05
 
 **Objective:** Create + publish at least one segment on a populated PROFILE DMO, proving segments can be built and counted. (Not the final demo segments — a readiness proof.)
 
-**My method:**
-1. Tier 2: `sf data360 segment create -o qbrix_sdo -f segment.json --api-version 64.0` (the `--api-version 64.0` is required). Start simple, e.g. all Individuals or Accounts with revenue > threshold. Segment SQL rules: single DMO, no JOINs, must include the Key Qualifier field — see `setup-guides/data-cloud.md` Step 6.
-2. Tier 2: `sf data360 segment publish` then `sf data360 segment count`.
-3. If CLI fails twice → Tier 3 browser (Data Cloud → Segments → New).
+**Status:** DONE, fully self-served (Tier 2 CLI, with Tier 4 research to find the right payload). Segment `High_Value_Accounts` created, `ACTIVE`, **40 members** (Accounts with annual revenue > $10M — matches the CRM exactly: 40 of 91). This proves segments can be built, populated, and counted on the Q-Brix'd instance.
 
-**Verification:** `sf data360 segment list` shows it; `segment count` returns > 0 members.
+#### EXACT STEPS (proven — reproducible)
 
-**Escalation:** last resort only.
+**Step 1 — Discover materialized columns + pick a threshold that yields a non-trivial count:**
+```bash
+# Real columns (NOT the full DMO schema — only materialized ones are queryable):
+sf data360 query sql -o qbrix_sdo --sql 'SELECT * FROM "ssot__Account__dlm" LIMIT 1'
+# Threshold sweep so the segment isn't all-or-nothing:
+for thr in 0 1000000 10000000 50000000; do
+  sf api request rest "/services/data/v64.0/ssot/query" -o qbrix_sdo --method POST \
+    --body "{\"sql\": \"SELECT COUNT(*) FROM ssot__Account__dlm WHERE ssot__AnnualRevenueAmount__c > $thr\"}"
+done   # → >10M gives 40/91, a clean proof segment
+```
 
-**Dependency:** Phase 3 (published unified profiles) ideally, though a segment on `ssot__Account__dlm` works after Phase 1 alone.
+**Step 2 — Write the segment JSON. THE CRITICAL RULE: use FULLY-QUALIFIED table names in the SQL, never a table alias:**
+```json
+{
+  "displayName": "High Value Accounts",
+  "developerName": "High_Value_Accounts",
+  "description": "Accounts with annual revenue over $10M - readiness proof segment",
+  "segmentType": "Dbt",
+  "includeDbt": {
+    "models": {
+      "models": [
+        {
+          "name": "HighValueAccounts",
+          "sql": "SELECT ssot__Account__dlm.ssot__Id__c, ssot__Account__dlm.KQ_Id__c FROM ssot__Account__dlm WHERE ssot__Account__dlm.ssot__AnnualRevenueAmount__c > 10000000"
+        }
+      ]
+    }
+  }
+}
+```
+
+**Step 3 — Create, wait for ACTIVE, then publish:**
+```bash
+sf data360 segment create -o qbrix_sdo -f /tmp/segment_hva.json --api-version 64.0   # → "Created successfully."
+# Segment starts in PROCESSING (~30s) — must reach ACTIVE before publish:
+sf data360 segment list -o qbrix_sdo --json   # poll until segmentStatus=ACTIVE
+sf data360 segment publish -o qbrix_sdo --name High_Value_Accounts   # → "Segment publish started."
+# Member count resolves within ~20s even while publishStatus shows PUBLISHING:
+sf data360 segment list -o qbrix_sdo --json    # read lastSegmentMemberCount → 40
+```
+
+#### THE KEY DISCOVERY — "Need api name of DMO" is caused by SQL table aliases
+
+The guide's original template used a table alias (`FROM ssot__Account__dlm a ... SELECT a.ssot__Id__c`). The create call kept failing with `Error - Need api name of DMO`. **The server extracts the segment's target DMO by parsing the fully-qualified table name out of the SELECT — an alias defeats that parser.** Chasing it, I added `segmentOnApiName` and `dataSpace` fields (from the GET-response shape) — both were red herrings (`dataSpace` even threw `Unrecognized field`). The real fix came from the CLI plugin's own test fixture (`.../test/workshop/definitions/highly-engaged-low-feedback-segment.json`), which uses only the base fields and **fully-qualified names** (`ssot__Individual__dlm.ssot__Id__c`). Rewriting the SQL that way → `Created successfully` on the first try.
+
+> **How I found it (Tier 4 research path, for reproducibility):** `sf data360 segment create` is a thin passthrough (`endpoint = '/segments'`, source: `~/.sf-community-tools/datacloud/sf-cli-plugin-data360/lib/commands/data360/segment/create.js`) — so the payload contract is 100% the server's. The authoritative working shape is the plugin's shipped test fixture under `test/workshop/definitions/`. When a data360 payload is rejected, read that folder's fixtures rather than guessing fields.
+
+#### GOTCHAS HIT
+1. **`Need api name of DMO`** → SQL used a table alias. Use fully-qualified `DMO.column` names, no alias. (root cause)
+2. **`Unrecognized field "dataSpace"`** → don't add `dataSpace`/`segmentOnApiName` to the CREATE body; those appear only in the GET response. Base fields only.
+3. **`Illegal Segment state: PROCESSING. Segment must be in ACTIVE state for publish`** → after create, poll `segmentStatus` until `ACTIVE` (~30s) before calling publish. Not an error, just timing.
+
+#### FINAL RESULT (2026-07-05) — TWO segments, both DMO types proven
+| Segment | onDmo | Filter | Members |
+|---|---|---|---|
+| `High_Value_Accounts` | `ssot__Account__dlm` | `ssot__AnnualRevenueAmount__c > 10000000` | **40** (of 91) |
+| `Executive_Decision_Makers` | `ssot__Individual__dlm` | `ssot__TitleName__c LIKE '%CEO%'/'%CFO%'/'%VP%'/'%President%'/'%Owner%'/'%Chief%'` | **60** (of 521) |
+
+Both `ACTIVE`. The Individual segment additionally proves **`LIKE` + multi-`OR` filters** work (not just numeric comparisons), and Individual is the demo-relevant DMO for MC activation (Phase 5).
+
+> **Segment lifecycle observed:** `PROCESSING → COUNTING → ACTIVE` (~30-45s). Publish requires `ACTIVE`; `lastSegmentMemberCount` resolves within ~15-20s of publish even while `publishStatus` shows `PUBLISHING`. Individual columns are name/title/demographic only — no revenue/score field on the profile DMO, so title-based filtering is the natural individual-level segment axis.
+
+**Escalation:** none needed — completed via CLI + repo-local research (no browser, no user).
+
+**Dependency:** Phase 1 (Account DMO populated). Segment on `ssot__Account__dlm` works after Phase 1 alone; unified-profile segments (Phase 3) also now available.
 
 ---
 

@@ -3,9 +3,12 @@
 | Field | Value |
 |---|---|
 | Guide | (this workstream defines the process) |
-| Current Step | Phase 4 — Deep Audit: Data Cloud ✅ done, MCA + MC Connect remaining |
-| Status | In Progress |
+| Current Step | DC Optimization Phases 1-4 ✅ COMPLETE. **NEXT: Phase 5 — MC activation target** (see `docs/post-data-cloud-deployment-optimizations.md`) |
+| Status | In Progress — paused 2026-07-05 EOD |
 | Last Updated | 2026-07-05 |
+
+> **⏸️ RESUME HERE (next session):** Data Cloud is populated, identity-resolved, and segment-ready (2 live segments). The remaining work is the DC→MC connection.
+> **Phase 5 — Create the Marketing Cloud activation target.** This is the one phase with a genuine user-handoff risk: it needs the DC↔MCE OAuth handshake, and CLAUDE.md still lists **MC Business Unit = TBD** and `config/.env` may need current MC API creds. Attempt via browser (UI-gated by design per `setup-guides/data-cloud-to-marketing-cloud.md`); escalate to the user only if the OAuth wall needs user-held credentials. Then Phase 6 = final readiness verification.
 
 ---
 
@@ -119,6 +122,8 @@ Goal: Determine exactly what Q-Brix set up in Data Cloud and MCA, what's operati
 - **Phase 3 (Identity Resolution):** DONE via REST. PATCHed ruleset IND1 with Exact Email + Exact Phone match rules → auto-published (`NEW → PUBLISHED`), job `SUCCESS`. **521 source Individuals → 501 unified profiles (20 dups consolidated).** Unified contact-point DMOs also populated (Email 501, Phone 521, Address 520).
 - **Correction to earlier carry-forward:** phone match MUST use `ssot__FormattedE164PhoneNumber__c` — the platform rejects `exactnormalized` on `ssot__TelephoneNumber__c` regardless of data volume. Also: `sf api request rest` needs `--body "@file"`, not `--file`.
 - Detail in `docs/post-data-cloud-deployment-optimizations.md`; setup-guides/data-cloud.md Step 5 pitfalls updated.
+- **Phase 4 (proof segment):** DONE via CLI. Created + published `High_Value_Accounts` (Accounts revenue > $10M) = **40 members** (of 91) → instance proven segment-ready. Root-cause discovery: `Need api name of DMO` error is caused by SQL table aliases — must use fully-qualified `DMO.column` names. Found the working payload shape in the plugin's own test fixtures. Guide Step 6 template + pitfalls fixed.
+- **Remaining:** Phase 5 (MC activation target — the one real user-handoff risk), Phase 6 (final readiness verification).
 
 ### 2026-07-05 — Data Cloud Deep Audit Complete
 - Ran live operational audit (not just metadata) → **`docs/data-cloud-post-qbrix-audit.md`**

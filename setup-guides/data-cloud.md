@@ -437,13 +437,15 @@ sf data360 segment create -o <org> -f segment.json --api-version 64.0 2>/dev/nul
       "models": [
         {
           "name": "HighValueAccounts",
-          "sql": "SELECT a.ssot__Id__c, a.KQ_Id__c FROM ssot__Account__dlm a WHERE a.ssot__AnnualRevenueAmount__c > 1000000"
+          "sql": "SELECT ssot__Account__dlm.ssot__Id__c, ssot__Account__dlm.KQ_Id__c FROM ssot__Account__dlm WHERE ssot__Account__dlm.ssot__AnnualRevenueAmount__c > 10000000"
         }
       ]
     }
   }
 }
 ```
+> **⚠️ Use FULLY-QUALIFIED table names in the SQL — NEVER a table alias.** `SELECT a.ssot__Id__c ... FROM ssot__Account__dlm a` fails with `Error - Need api name of DMO`: the server parses the target DMO out of the fully-qualified table name, and an alias defeats that parser. Always write `ssot__Account__dlm.ssot__Id__c`, not `a.ssot__Id__c`.
+> **Do NOT add `dataSpace` or `segmentOnApiName` to the CREATE body** — those fields appear only in the GET response; adding them throws `Unrecognized field`. Base fields only (proven working shape: the plugin's own test fixtures at `~/.sf-community-tools/datacloud/sf-cli-plugin-data360/test/workshop/definitions/`).
 
 ### Publish the segment:
 ```bash
@@ -474,6 +476,9 @@ sf api request rest "/services/data/v64.0/ssot/segments" -o <org> 2>/dev/null
 - **Must use `--api-version 64.0`** — segment creation fails on some versions without this
 
 ### Pitfalls:
+- **`Need api name of DMO`** = SQL uses a table alias. Use fully-qualified `DMO.column` names (see template warning above). This is the #1 segment-create failure.
+- **After create, segment is `PROCESSING` for ~30s** — `publish` fails with `Illegal Segment state: PROCESSING. Segment must be in ACTIVE state` until it flips to `ACTIVE`. Poll `segment list` first, then publish. (Not an error — just timing.)
+- **`segmentStatus: ACTIVE` + `publishStatus: PUBLISHING` is fine** — `lastSegmentMemberCount` resolves within ~20s even while the membership table finishes materializing. On `qbrix_sdo` (2026-07-05): `High_Value_Accounts` = 40 members (Accounts revenue > $10M, 40 of 91).
 - Segments will show 0 members if the underlying DMO has no data (Step 3 not done)
 - Publishing is often asynchronous — wait and re-check count
 - `segment members` returns opaque IDs; use SQL joins for human-readable details
