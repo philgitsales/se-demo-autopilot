@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Guide | (this workstream defines the process) |
-| Current Step | Phase 4 — Deep Audit: Data Cloud, MCA, and MC Connect |
+| Current Step | Phase 4 — Deep Audit: Data Cloud ✅ done, MCA + MC Connect remaining |
 | Status | In Progress |
-| Last Updated | 2026-07-04 |
+| Last Updated | 2026-07-05 |
 
 ---
 
@@ -66,12 +66,14 @@ We've been manually configuring MC Advanced + Data Cloud via CLI (documented in 
 
 Goal: Determine exactly what Q-Brix set up in Data Cloud and MCA, what's operational vs. placeholder, and establish the SDO↔MCE connection.
 
-#### Data Cloud — assess operational state
-- [ ] Check data streams: are they actually syncing or just configured?
-- [ ] Check DMOs: do they exist? Are they published? Can we query them?
-- [ ] Identity Resolution: confirm not configured (initial audit said 404)
-- [ ] Calculated Insights: verify the one CI is running, assess what else is needed
-- [ ] Data Spaces: confirm "default" is the one to use
+#### Data Cloud — assess operational state ✅ (2026-07-05, live audit → `docs/data-cloud-post-qbrix-audit.md`)
+- [x] Check data streams: are they actually syncing or just configured? → 49/75 synced (~3,111 recs), **26 NEVER run incl. all core CRM (Account/Contact/Lead/Opp/Case)**
+- [x] Check DMOs: do they exist? Are they published? Can we query them? → 50 DMOs exist & queryable; Campaign=52, CampaignMember=908 flow through; **all profile DMOs (Individual/Account/Lead) = 0** because streams never ran
+- [x] Identity Resolution: → **CHANGED from 404**: ruleset `IND1` now scaffolded but `NEW` status, **empty match rules**, 0 unified profiles — placeholder, not operational
+- [x] Calculated Insights: → 1 CI (E360PushActiveUserCount) running SUCCESS but computes against empty source DMO
+- [x] Data Spaces: → confirmed `default` is the one (only one, Active)
+- [x] **NEW**: DLO→DMO mappings are ACTIVE (Contact→Individual, Account→Account, Campaign→Campaign) — scaffold complete, just no data run through it
+- [x] **Root cause**: single highest-leverage fix = run the 26 CRM streams via UI (SFDC connector can't be triggered programmatically)
 
 #### MCA (Marketing Cloud Advanced) — assess operational state
 - [ ] What MCA features are active in the org? (Scoring, Engagement History, etc.)
@@ -110,6 +112,16 @@ Goal: Determine exactly what Q-Brix set up in Data Cloud and MCA, what's operati
 ---
 
 ## Notes
+
+### 2026-07-05 — Data Cloud Deep Audit Complete
+- Ran live operational audit (not just metadata) → **`docs/data-cloud-post-qbrix-audit.md`**
+- **Headline:** Q-Brix builds the *full* Data Cloud pipeline INCLUDING the depth scaffold (DLO→DMO mappings + IR ruleset shell), but **never runs core CRM data through it**. It's a fully-built car with an empty tank.
+- **Data flowing?** Partially — 49/75 streams synced but they're config/metadata (flows, campaign structure, content). 0 customer profiles.
+- **26 streams never run** — including Account, Contact, Lead, Opportunity, Case, EmailMessage. This is the #1 blocker; must be triggered via UI (SFDC connector can't run programmatically).
+- **IR:** New since 07-03. Ruleset `IND1` exists but `NEW` + empty match rules → 0 unified profiles. Not operational.
+- **Mappings ARE active** — so once streams run, data lands in the standard model with no extra mapping work (except verify ContactPointEmail DLO→DMO: 225 DLO rows but DMO=0).
+- Blocker order to demo-ready DC: (1) run CRM streams, (2) verify ContactPoint mappings, (3) add IR match rules + publish, (4) segments, (5) MC activation target.
+- Still remaining in Phase 4: MCA operational check, MC Connect setup, MCE content audit (via mce-mcp).
 
 ### 2026-07-04 — Phase 4 Scoped
 - MCE MCP now connected (90+ tools) — can audit MC content directly
