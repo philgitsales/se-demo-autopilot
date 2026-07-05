@@ -407,9 +407,12 @@ sf api request rest "/services/data/v64.0/ssot/query" -o <org> --method POST --b
 - **DO NOT use `sf data360 identity-resolution create`** — has `${suffix}` bug. Use REST API.
 - **PATCH rejects `configurationType`** — omit it from update payloads
 - **GET by name doesn't work** — must use the ID (e.g., `1irg70000000Wg0AAE`)
+- **Use `--body "@/path/file.json"`, NOT `--file`** — `sf api request rest --file` errors with `No 'mode' found in 'body' entry` (it expects a full request-definition wrapper). For a raw JSON body, write it to a file and pass `--body "@file"`. Avoids all shell-escaping pain with big match-rule payloads.
+- **Phone match rules ONLY work on `ssot__FormattedE164PhoneNumber__c`** — a rule on `ssot__TelephoneNumber__c` (or other phone fields) fails with `INVALID_INPUT: Match method type 'EXACT_NORMALIZED' is not allowed to use for the field`, even if that field has MORE data populated. Always use the E164 field for phone matching; records without an E164 value simply match via email instead.
+- **PATCH auto-publishes** — on a `NEW` ruleset, adding match rules via PATCH flips it `NEW → PUBLISHING → PUBLISHED` with no separate publish call, and (if `doesRunAutomatically: true`) starts the identity job immediately. First-ever job populated unified profiles in ~1 min for 521 individuals (`qbrix_sdo`, 2026-07-05).
 - IR requires ContactPointEmail (or Phone/Address) data mapped with `PartyId` → Individual relationship
 - If no contact point data exists, skip IDR — segments still work on non-unified DMOs
-- Consolidation rate = 0% is expected with single-source data (no duplicates to merge)
+- Consolidation DOES happen with real demo data: on `qbrix_sdo`, 521 source Individuals resolved to **501 unified profiles** (20 dups merged on email/phone). 0% consolidation is only expected with genuinely single-source, dup-free data.
 - With `doesRunAutomatically: true`, IDR re-runs after each data ingestion
 
 ---

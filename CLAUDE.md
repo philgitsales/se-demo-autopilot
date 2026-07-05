@@ -14,11 +14,11 @@
 | Instance URL | `https://storm-87f555d72a0e6b.my.salesforce.com` |
 | Username | `storm.87f555d72a0e6b@salesforce.com` |
 | API Version | 67.0 |
-| Data Space | TBD (audit in progress) |
-| MC Business Unit | TBD (audit in progress) |
-| MC Activation Target | TBD (audit in progress) |
-| Identity Resolution | TBD (audit in progress) |
-| Data Cloud Status | TBD (audit in progress) |
+| Data Space | `default` (`0vhKa000000ktrAIAQ`) |
+| MC Business Unit | TBD (resolving in Phase 5) |
+| MC Activation Target | None yet (Phase 5 — DC→MC connect) |
+| Identity Resolution | Ruleset `IND1` (`1irKa0000008Pw0IAE`) — PUBLISHED, 501 unified profiles (Email+Phone match) |
+| Data Cloud Status | Profiles populated, IR published. Streams synced, DMOs filled. Segments/activation pending (Phase 4-5). See `docs/post-data-cloud-deployment-optimizations.md` |
 | Previous Org (ref) | `phil_master_sdo` — manual setup, still connected for comparison |
 
 ### Connected MCPs

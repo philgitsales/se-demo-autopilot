@@ -249,15 +249,88 @@ sf data360 dmo mapping-list -o qbrix_sdo --source Contact_Home__dll --target sso
 sf data360 dmo mapping-list -o qbrix_sdo --source Lead_Home__dll    --target ssot__ContactPointEmail__dlm --json
 ```
 
-> **⚠️ Carry-forward to Phase 3:** for the phone match rule, match on **`ssot__TelephoneNumber__c`** (612/612 populated), NOT `ssot__FormattedE164PhoneNumber__c` (only 468/612 — some phones aren't E164-normalized, so ~144 would silently fail to match). The email rule on `ssot__EmailAddress__c` is safe (521/521).
+> **⚠️ Carry-forward to Phase 3 — CORRECTED after execution:** I initially recommended matching phone on `ssot__TelephoneNumber__c` (612/612 populated) over `ssot__FormattedE164PhoneNumber__c` (468/612). **The platform overruled this** — a match rule on `ssot__TelephoneNumber__c` returns `INVALID_INPUT: Match method type 'EXACT_NORMALIZED' is not allowed to use for the field`. Phone matching is only permitted on the E164-normalized field. So Phase 3 uses `ssot__FormattedE164PhoneNumber__c`; the ~144 non-E164 phones still resolve via the email rule. The email rule on `ssot__EmailAddress__c` is safe (521/521).
 
 **Escalation:** none needed — verification only, no changes made.
 
 ---
 
-### Phase 3 — Complete Identity Resolution
+### Phase 3 — Complete Identity Resolution ✅ COMPLETE 2026-07-05
 
 **Objective:** Turn ruleset `IND1` (`1irKa0000008Pw0IAE`) from an empty `NEW` shell into a published, running ruleset that produces unified profiles.
+
+**Status:** DONE, fully self-served (Tier 2 REST only). Ruleset `NEW → PUBLISHED`, job `SUCCESS`, **521 source Individuals → 501 unified profiles (20 duplicates consolidated)** — proof the match rules actually merge, not just pass through.
+
+#### EXACT STEPS (proven — reproducible)
+
+**Step 1 — GET current ruleset state** (confirm it's `NEW` with empty `matchRules`; note the pre-existing reconciliation rules so the PATCH preserves them):
+```bash
+sf api request rest "/services/data/v66.0/ssot/identity-resolutions/1irKa0000008Pw0IAE" -o qbrix_sdo
+```
+
+**Step 2 — Write the PATCH body to a file** (avoids shell-escaping hell). Two match rules, `doesRunAutomatically: true`, and all 4 reconciliation rules the ruleset already had:
+```json
+{
+  "label": "Individual Identity Resolution",
+  "description": "Identity Resolution Ruleset for Individual Objects - email and phone matching",
+  "doesRunAutomatically": true,
+  "matchRules": [
+    {"label": "Exact Email", "criteria": [{"entityName": "ssot__ContactPointEmail__dlm", "fieldName": "ssot__EmailAddress__c", "matchMethodType": "exactnormalized", "caseSensitiveMatch": false, "shouldMatchOnBlank": false}]},
+    {"label": "Exact Phone", "criteria": [{"entityName": "ssot__ContactPointPhone__dlm", "fieldName": "ssot__FormattedE164PhoneNumber__c", "matchMethodType": "exactnormalized", "caseSensitiveMatch": false, "shouldMatchOnBlank": false}]}
+  ],
+  "reconciliationRules": [
+    {"entityName": "ssot__Individual__dlm", "ruleType": "lastupdated", "shouldIgnoreEmptyValue": true, "sources": [], "fields": []},
+    {"entityName": "ssot__ContactPointEmail__dlm", "ruleType": "lastupdated", "shouldIgnoreEmptyValue": true, "sources": [], "fields": []},
+    {"entityName": "ssot__ContactPointPhone__dlm", "ruleType": "lastupdated", "shouldIgnoreEmptyValue": true, "sources": [], "fields": []},
+    {"entityName": "ssot__ContactPointAddress__dlm", "ruleType": "lastupdated", "shouldIgnoreEmptyValue": true, "sources": [], "fields": []}
+  ]
+}
+```
+
+**Step 3 — PATCH the ruleset** (NOT PUT; body via `--body @file`, NOT `--file`; do NOT include `configurationType`):
+```bash
+sf api request rest "/services/data/v66.0/ssot/identity-resolutions/1irKa0000008Pw0IAE" \
+  -o qbrix_sdo --method PATCH --body "@/tmp/ir_patch_ind1.json"
+```
+The PATCH **auto-publishes** — no separate publish call. Status goes `NEW → PUBLISHING → PUBLISHED`, and because `doesRunAutomatically: true`, the identity job starts immediately (`lastJobStatus: IN_PROGRESS`).
+
+**Step 4 — Poll to completion, then verify** (job took ~1 min to populate profiles here):
+```bash
+# Ruleset + job status → expect PUBLISHED + SUCCESS
+sf api request rest "/services/data/v66.0/ssot/identity-resolutions/1irKa0000008Pw0IAE" -o qbrix_sdo \
+  | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('rulesetStatus'),d.get('lastJobStatus'))"
+
+# Unified profiles → expect > 0
+for t in UnifiedssotIndividualInd1__dlm UnifiedssotContactPointEmailInd1__dlm \
+         UnifiedssotContactPointPhoneInd1__dlm UnifiedssotContactPointAddressInd1__dlm; do
+  sf api request rest "/services/data/v64.0/ssot/query" -o qbrix_sdo --method POST \
+    --body "{\"sql\": \"SELECT COUNT(*) FROM $t\"}" \
+    | python3 -c "import json,sys;print('$t',list(json.load(sys.stdin)['data'][0].values())[0])"
+done
+```
+
+#### FINAL RESULT (2026-07-05)
+| Metric | Value |
+|---|---|
+| `rulesetStatus` | **PUBLISHED** |
+| `lastJobStatus` | **SUCCESS** |
+| `UnifiedssotIndividualInd1__dlm` | **501** (from 521 source → 20 dups merged) |
+| `UnifiedssotContactPointEmailInd1__dlm` | 501 |
+| `UnifiedssotContactPointPhoneInd1__dlm` | 521 |
+| `UnifiedssotContactPointAddressInd1__dlm` | 520 |
+
+#### GOTCHAS HIT (both cost one retry each — now documented)
+1. **`--file` flag rejected** → `Error: No 'mode' found in 'body' entry`. Use `--body "@/path/file.json"`, NOT `--file`, for a raw JSON request body with `sf api request rest`.
+2. **`exactnormalized` rejected on `ssot__TelephoneNumber__c`** → `INVALID_INPUT: Match method type 'EXACT_NORMALIZED' is not allowed to use for the field`. Phone match rules are **only allowed on `ssot__FormattedE164PhoneNumber__c`**, regardless of which phone field has more data. This is platform-enforced — use E164 for phone matching, always.
+
+**Escalation:** none needed — completed end-to-end via REST.
+
+**Dependency:** required Phase 1 (profiles) + Phase 2 (contact points) — both done first. ✅
+
+---
+
+<details>
+<summary>Original Phase 3 plan (for reference)</summary>
 
 **My method:**
 1. Tier 2 (REST, NOT the CLI — CLI has the `${suffix}` bug per `setup-guides/data-cloud.md`): PATCH the ruleset to add match rules. **PATCH must omit `configurationType`.**
@@ -285,6 +358,8 @@ sf api request rest "/services/data/v64.0/ssot/query" -o qbrix_sdo --method POST
 **Escalation:** last resort only if both REST and UI paths fail.
 
 **Dependency:** requires Phase 1 (profiles) + Phase 2 (contact points) done first.
+
+</details>
 
 ---
 

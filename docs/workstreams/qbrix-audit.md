@@ -116,8 +116,9 @@ Goal: Determine exactly what Q-Brix set up in Data Cloud and MCA, what's operati
 ### 2026-07-05 — Data Cloud Optimization: Phase 1 & Phase 2 Complete
 - **Phase 1 (run 26 dormant CRM streams):** DONE via browser automation. All 75 streams now `SUCCESS`, 0 remain NONE. Profile DMOs populated — Individual 521, Account 91, Lead 377, ContactPointEmail 521, Phone 612, Address 612. Frontdoor auth trick (`sf org open --url-only`) documented in `setup-guides/data-cloud.md` Step 3.
 - **Phase 2 (verify contact-point mappings):** DONE — no repair needed. Audit's "225 DLO / 0 DMO / no mapping" alarm was a false positive: it checked the wrong source. ContactPointEmail DMO is fed by Contact_Home + Lead_Home DLOs (both ACTIVE mappings), not ContactPointEmail_Home. 521 = 144 Contacts + 377 Leads. Match keys fully populated (521 emails, 612 phones).
-- **Carry-forward to Phase 3:** phone match rule should use `ssot__TelephoneNumber__c` (612/612), not `ssot__FormattedE164PhoneNumber__c` (only 468/612).
-- Detail in `docs/post-data-cloud-deployment-optimizations.md`.
+- **Phase 3 (Identity Resolution):** DONE via REST. PATCHed ruleset IND1 with Exact Email + Exact Phone match rules → auto-published (`NEW → PUBLISHED`), job `SUCCESS`. **521 source Individuals → 501 unified profiles (20 dups consolidated).** Unified contact-point DMOs also populated (Email 501, Phone 521, Address 520).
+- **Correction to earlier carry-forward:** phone match MUST use `ssot__FormattedE164PhoneNumber__c` — the platform rejects `exactnormalized` on `ssot__TelephoneNumber__c` regardless of data volume. Also: `sf api request rest` needs `--body "@file"`, not `--file`.
+- Detail in `docs/post-data-cloud-deployment-optimizations.md`; setup-guides/data-cloud.md Step 5 pitfalls updated.
 
 ### 2026-07-05 — Data Cloud Deep Audit Complete
 - Ran live operational audit (not just metadata) → **`docs/data-cloud-post-qbrix-audit.md`**
