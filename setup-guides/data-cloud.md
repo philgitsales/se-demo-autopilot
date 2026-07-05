@@ -183,36 +183,87 @@ sf data360 data-stream list -o <org> 2>/dev/null
 
 ---
 
-## Step 3: Trigger Data Stream Sync (UI — manual, one-time)
+## Step 3: Trigger Data Stream Sync (UI-gated, but AGENT-EXECUTABLE via browser)
 
-**Why manual**: The SalesforceDotCom connector CANNOT be triggered programmatically.
+> **This is UI-only at the platform level — but an AGENT can do it end-to-end with the `browser` MCP. Do NOT hand this to a human.** Proven on `qbrix_sdo` 2026-07-05: 26 dormant streams run, all profile DMOs populated, ~15 min total. Full walkthrough below.
+
+**Why the CLI can't do it**: The SalesforceDotCom connector rejects non-interactive runs:
 ```
 "Connector type SalesforceDotCom is not allowed to run in non-interactive mode"
 ```
-This was tested with: `sf data360 data-stream run`, REST API POST, Apex callout, setting refresh frequency — ALL fail.
+Confirmed dead ends (don't waste time re-testing): `sf data360 data-stream run`, REST `POST /ssot/data-streams/<name>/actions/run`, Apex callout, refresh-frequency config — ALL fail. The CLI command is just a thin wrapper over the REST endpoint that rejects it, so if the CLI fails the REST call fails identically. **Skip straight to the browser.**
 
-### What to do:
+### The agent playbook (copy this exactly)
 
-1. Log into the Salesforce org
-2. Navigate to: **Setup → Data Cloud → Data Streams**
-3. Find each SalesforceDotCom connector stream
-4. Click **"Run"** or **"Sync Now"** on each stream
-5. Wait 5-30 minutes for data to flow through DLO → DMO pipeline
+This is the reliable, reproducible path. On a fresh SDO the numbers/IDs differ but every step is identical.
+
+**① Find which streams need running** — the real signal is `lastRunStatus`, NOT `status` (status is always `ACTIVE` even when never synced):
+```bash
+sf data360 data-stream list -o <org> --json 2>/dev/null | python3 -c "
+import json,sys
+d=json.load(sys.stdin); rows=d.get('result',d)
+if isinstance(rows,dict): rows=rows.get('data',rows.get('dataStreams',[]))
+none=[r.get('name') for r in rows if r.get('lastRunStatus')=='NONE']
+print(f'{len(none)} streams never run:'); [print(' -',n) for n in sorted(none)]"
+```
+
+**② Get the DataStream record IDs** (needed for direct-navigation URLs — far more reliable than clicking through the list view, which paginates and renders in a cramped viewport):
+```bash
+sf data query -q "SELECT Id, Name FROM DataStream WHERE Name IN ('Account_Home','Contact_Home',...)" -o <org> --json
+# DataStream is a queryable standard object. IDs look like 1dsKa000000D1pVIAS.
+```
+
+**③ Authenticate the browser (THE KEY TRICK).** The `browser` MCP is NOT logged into the org — navigating to a Lightning URL just bounces to the login screen. Bridge the CLI's existing auth into the browser with a frontdoor URL:
+```bash
+sf org open -o <org> --path "/lightning/o/DataStream/home" --url-only
+# → https://<instance>/secur/frontdoor.jsp?otp=<token>&startURL=%2Flightning%2Fo%2FDataStream%2Fhome&cshc=...
+```
+`browser_navigate` (tab_id `research`) to that **entire frontdoor URL**. It plants the session cookie and lands you authenticated on the Data Streams tab. **After this one navigation, you can go directly to `https://<instance>.lightning.force.com/...` URLs for the whole session** — no need to re-mint a token per page.
+
+**④ Find the right URL — don't guess.** The correct location is the standard object `DataStream`:
+- List view: `/lightning/o/DataStream/home`
+- Stream detail: `/lightning/r/DataStream/<Id>/view`  ← this is where the Run button lives
+
+  Wrong guesses that cost time (avoid): `/lightning/setup/CdpDataStreams/home` → **404**; `/lightning/n/Datastream` → **redirects to Home**. If ever unsure of a tab's URL, query it: `SELECT Name, Label FROM TabDefinition WHERE Label LIKE '%Data Stream%'` → returns `standard-DataStream`. (The Data Cloud app itself is `Audience360` in the App Launcher.)
+
+**⑤ Run each stream** with this exact click sequence. Drive by the **a11y tree** (node-ID clicks), not screenshots — the viewport can render narrow but node clicks work regardless, and screenshots are large:
+1. `browser_navigate` → `/lightning/r/DataStream/<Id>/view`
+2. `browser_wait` ~10s. *(A "Timeout waiting for DOM ready" message is harmless here — the page is usually up; just proceed and confirm at the next step.)*
+3. `browser_a11y_tree` preset=`interactive`, query=`Refresh Now` → returns the ONE page-level **Refresh Now** button → `browser_click` it
+4. `browser_wait` ~3s (modal opens)
+5. `browser_a11y_tree` preset=`interactive`, query=`(Full Refresh|Refresh Now)` → returns 2 nodes: the **Full Refresh** radio + the modal's **Refresh Now** button
+6. `browser_click` the **Full Refresh** radio → then `browser_click` the modal **Refresh Now** button → submits (status → `PENDING`)
+
+> **Critical gotchas:**
+> - **Node IDs change on every page load.** Re-query the a11y tree for each stream — never reuse an ID across pages.
+> - **Full vs Incremental:** use **Full Refresh** for a first-ever sync (empty DLO — delete+insert all). Use **Incremental** for routine re-syncs later (insert new + update existing).
+> - **This is repetitive but fast** — ~6 tool calls per stream, ~15 min for all 26. Just power through them one at a time; there is no working bulk "refresh all" in this release.
+> - A `tools-*` **subagent cannot help** — those agent types don't have the `browser` MCP. Do it in the main session yourself.
 
 ### How to verify:
 ```bash
-# Check DLO row counts
-sf data360 query sql -o <org> --sql 'SELECT COUNT(*) FROM "ContactProfile__dll"' 2>/dev/null
+# 1. Every stream should be off NONE (expect SUCCESS, a few briefly PENDING):
+sf data360 data-stream list -o <org> --json 2>/dev/null | python3 -c "
+import json,sys,collections
+d=json.load(sys.stdin); rows=d.get('result',d)
+if isinstance(rows,dict): rows=rows.get('data',[])
+print(dict(collections.Counter(r.get('lastRunStatus') for r in rows)))"
 
-# Check if DMOs have data
-sf data360 query sql -o <org> --sql 'SELECT COUNT(*) FROM "ssot__Individual__dlm"' 2>/dev/null
-sf data360 query sql -o <org> --sql 'SELECT COUNT(*) FROM "ssot__Account__dlm"' 2>/dev/null
+# 2. Profile DMOs should be populated (REST /ssot/query — SQL, not SOQL, no table quotes needed):
+for t in ssot__Individual__dlm ssot__Account__dlm ssot__Lead__dlm ssot__ContactPointEmail__dlm; do
+  sf api request rest "/services/data/v64.0/ssot/query" -o <org> --method POST \
+    --body "{\"sql\": \"SELECT COUNT(*) FROM $t\"}" 2>/dev/null \
+    | python3 -c "import json,sys;print('$t',list(json.load(sys.stdin)['data'][0].values())[0])"
+done
 ```
 
+**Proven result (qbrix_sdo, 2026-07-05):** all 75 streams run; DMOs went 0 → Individual **521** (Contact 144 + Lead 377 both map to Individual), Account **91**, Lead **377**, ContactPointEmail **521**, Phone **612**, Address **612**. Contact-point DMOs populate automatically on sync — no separate mapping step needed.
+
 ### Pitfalls:
-- After creating a new stream, you MUST go to the UI and run it — it won't auto-sync
-- SDO standard streams (Account, Contact, Lead) may already have been synced during org provisioning
-- If counts are 0 after 30+ minutes, check the stream status in the UI for errors
+- After creating a NEW stream you must run it via this browser flow — it won't auto-sync.
+- SDO "standard" streams look done (`status: ACTIVE`) but are often never synced — always check `lastRunStatus`, and expect ~26 in `NONE` on a fresh Q-Brix'd SDO.
+- Counts propagate DLO → DMO in seconds-to-minutes; large history objects (e.g. CaseHistory2 ≈ 9,467 rows) and a couple streams may sit `PENDING` a few minutes. Re-poll rather than assuming failure.
+- If a stream shows `SUCCESS` with `records=0`, that's fine when the source object is genuinely empty (e.g. some Survey objects).
 
 ---
 

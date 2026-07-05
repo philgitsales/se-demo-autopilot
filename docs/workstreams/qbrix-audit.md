@@ -113,6 +113,12 @@ Goal: Determine exactly what Q-Brix set up in Data Cloud and MCA, what's operati
 
 ## Notes
 
+### 2026-07-05 — Data Cloud Optimization: Phase 1 & Phase 2 Complete
+- **Phase 1 (run 26 dormant CRM streams):** DONE via browser automation. All 75 streams now `SUCCESS`, 0 remain NONE. Profile DMOs populated — Individual 521, Account 91, Lead 377, ContactPointEmail 521, Phone 612, Address 612. Frontdoor auth trick (`sf org open --url-only`) documented in `setup-guides/data-cloud.md` Step 3.
+- **Phase 2 (verify contact-point mappings):** DONE — no repair needed. Audit's "225 DLO / 0 DMO / no mapping" alarm was a false positive: it checked the wrong source. ContactPointEmail DMO is fed by Contact_Home + Lead_Home DLOs (both ACTIVE mappings), not ContactPointEmail_Home. 521 = 144 Contacts + 377 Leads. Match keys fully populated (521 emails, 612 phones).
+- **Carry-forward to Phase 3:** phone match rule should use `ssot__TelephoneNumber__c` (612/612), not `ssot__FormattedE164PhoneNumber__c` (only 468/612).
+- Detail in `docs/post-data-cloud-deployment-optimizations.md`.
+
 ### 2026-07-05 — Data Cloud Deep Audit Complete
 - Ran live operational audit (not just metadata) → **`docs/data-cloud-post-qbrix-audit.md`**
 - **Headline:** Q-Brix builds the *full* Data Cloud pipeline INCLUDING the depth scaffold (DLO→DMO mappings + IR ruleset shell), but **never runs core CRM data through it**. It's a fully-built car with an empty tank.
