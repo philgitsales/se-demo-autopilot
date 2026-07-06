@@ -4,7 +4,7 @@
 |---|---|
 | Guide (being written) | `setup-guides/marketing-cloud-engagement-plus.md` |
 | Source guide | Winter '26 MCE+ Setup Guide (Slack `F09BLQQ71FB`) |
-| Current Step | Step 3 — credentials DONE; activation BU mapped via PATCH; ingestion mapping deferred to Step 4. **NEXT: Step 4 (data kits)** |
+| Current Step | Steps 1–4, 6 DONE. Step 5 = 1 human Install click pending. **NEXT: Step 7 (Data Graph)**. 🚩 Open issue: no MC data streams (see guide) |
 | Status | In Progress — started 2026-07-06 |
 | Last Updated | 2026-07-06 |
 | Scope | Required Steps 1–7 only (optional features deferred to a later workstream) |
@@ -35,13 +35,15 @@ Supersedes the "Phase 5" framing in `qbrix-audit.md`. Rather than just creating 
   - ✅ Connection "MCE Connection" (`1WMKa000000Gpx3OAC`) created at `/lightning/setup/MultipleMcSetup/home` → New → Save → Manage (row 1). Human did the one manual MC login + MFA.
   - ✅ Prereqs verified via SOAP: `mcdo-philip.kopp` IsAPIUser=true, active, Enterprise_2 "MedVet" (MID 523019897).
   - ✅ **Activation BU mapped via connection PATCH** (`addIngestionBusinessUnits: ["523019897"]` → `activationBusinessUnits` now has `sfmc_523019897` / `3khKa0000008OL8IAM`). Fully programmatic — this is the DC→MC activation-target enabler.
-  - ⚠️ **Ingestion BU + data-space mapping NOT settable via connection PATCH** ("No business unit configured for ingestion"). Belongs to wizard row 2 / Step 4 data kits. PATCH schema fully reverse-engineered (see setup guide).
-- [ ] **Step 4 — Select Data Space + Install Marketing Data Kits**
-  - One-click install of data kits, auto-deploys data streams (~20 min). Test whether API can trigger.
-- [ ] **Step 5 — Install Marketing Performance**
-  - Tableau Next dashboards + MC data streams (Email Studio start bundle, SFMC Journey Activity Run, MobileConnect required for SDO).
-- [ ] **Step 6 — Create IR Ruleset "MC Subscriber Key"**
-  - NEW ruleset on Individual, match on Party Identification → Identification Number (Person Identifier / MC Subscriber Key). Distinct from our existing `IND1` (email/phone). Likely REST-doable (we proved IR PATCH works).
+  - ✅ **Ingestion BU set via UI wizard** (`sfmc_523019897`) — the human clicked Data Source Setup + "select BUs to ingest." (API PATCH could NOT set this — it only creates activation BUs.)
+  - ✅ **Data-space mapping set via API PATCH** (`X523019897_default` → data space `0wSKa000000kCrmMAE`) — succeeded once the UI had set the ingestion BU (ordering dependency confirmed).
+  - 🚩 **KNOWN ISSUE (open):** connection fully configured, but **still 0 Marketing Cloud data streams** in Data Cloud (all 72 streams are CRM). Config ≠ data flowing. "Create Data Streams for MCE = Completed" checkmark is misleading. See setup guide's 🚩 KNOWN ISSUE section. Deferred for investigation.
+- [x] **Step 4 — Select Data Space + Install Marketing Data Kits** ✅ (pre-done by Q-Brix)
+  - Basic Settings (Marketing Cloud → Assisted Setup → Basic Settings): data space `default` already confirmed, MC enabled, **12/13 Marketing Data Kits `Deployed`** (July 02 provisioning). Email Channel kit shows non-blocking `Update Available`. No CLI install verb (`data360 data-kit` = status/dependencies/undeploy only) → UI-only, but no install was needed.
+- [~] **Step 5 — Install Marketing Performance** ⚠️ (prereqs done; one Install click pending human)
+  - All prerequisites `Completed` on `qbrix_sdo`: MCE data-stream bundles pre-deployed by Q-Brix, Tableau Next perm set already assigned (Step 1). Remaining = one **Install** click (warns it consumes Data Cloud credits, 3–5 min async). Automation clicks were unresponsive to the button (same friction as Step 3 Manage) → handed to human. **Awaiting human Install click + completion confirmation.**
+- [x] **Step 6 — Create IR Ruleset "MC Subscriber Key"** ✅ FULLY PROGRAMMATIC (REST)
+  - Created `MC Subscriber Key` (`1irKa0000008Pw5IAE`) via `POST /ssot/identity-resolutions` — match on `ssot__PartyIdentification__dlm.ssot__IdentificationNumber__c` (exact) + nested `partyIdentificationInfo.partyName`. Auto-published + job `IN_PROGRESS`. Coexists with `IND1` (email/phone). ⚠️ resolves 0 profiles for now (PartyIdentification DMO empty — tied to the known MC-data-flow issue). Full POST body + schema gotchas in setup guide.
 - [ ] **Step 7 — Create Data Graph for Personalization**
   - Data Graph on Unified Individual (+ Contact Point Email/Phone, engagement objects). Needed for Flow personalization/decisioning.
 
@@ -57,9 +59,9 @@ Scoring Rules, Einstein/Agentforce topics, Einstein Segment Creation, Send Time 
 | 1 | ✅ CLI / already done | Q-Brix pre-assigned all 3 |
 | 2 | ✅ CLI/REST (prior phases) | streams UI-gated, rest programmatic |
 | 3 | ⚠️ 1 manual login, else scriptable | direct URL `MultipleMcSetup/home`; New/Save automatable, credential login manual (MFA); **activation BU set via PATCH**; ingestion mapping → Step 4 |
-| 4 | TBD | |
-| 5 | TBD | |
-| 6 | TBD | expected REST |
+| 4 | ✅ pre-done by Q-Brix | data space `default` + 12/13 kits deployed; install is UI-only if ever needed |
+| 5 | ⚠️ 1 UI click | prereqs pre-done (streams + perm set); Install button UI-only + unresponsive to automation → human clicks it |
+| 6 | ✅ REST (fully programmatic) | `POST /ssot/identity-resolutions`; auto-publishes; needs `partyIdentificationInfo.partyName` |
 | 7 | TBD | |
 
 ---

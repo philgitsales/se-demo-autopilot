@@ -15,6 +15,31 @@
 
 ---
 
+## 🚩 KNOWN ISSUE — Connection configured, but NO Marketing Cloud data streams exist (open, 2026-07-06)
+
+**Symptom:** After completing Step 3 (connection + ingestion BU + data-space mapping ALL confirmed via API) AND Step 4/5 showing "Create Data Streams for MCE = Completed," Data Cloud still shows **72 data streams, all `SalesforceDotCom`/`IngestApi` (CRM) — ZERO from the Marketing Cloud / ExactTarget connector.** No MCE engagement data is flowing.
+
+**What we verified is fully configured:**
+- `ingestionBusinessUnits`: `sfmc_523019897` ✅ (set by the UI wizard "select BUs to ingest")
+- `businessUnitsToDataSpaces`: `X523019897_default` → data space `0wSKa000000kCrmMAE` ✅ (set via API PATCH — see note below)
+- `activationBusinessUnits`: `sfmc_523019897` ✅
+
+**Key finding:** Configuring the connection (BU + bundles + data-space mapping) is **necessary but NOT sufficient** — it does **not** create or run the actual data streams. Stream *creation* from the selected bundles, and stream *running*, are separate steps that did not happen automatically. The Marketing-Performance page's "**Create Data Streams for Marketing Cloud Engagement = Completed**" checkmark is **misleading**: it reports the prereq as satisfied while producing zero streams.
+
+**Ordering discovery (important):** the data-space mapping PATCH (`addBusinessUnitsToDataSpaces`) that hard-failed earlier with *"No business unit configured for ingestion"* **succeeded immediately once the UI had set the ingestion BU.** So the dependency chain is: **UI sets ingestion BU → THEN data-space mapping works (API or UI) → THEN streams must still be created + run separately.**
+
+**MCA vs. MCE — why this is confusing (per user, correct):**
+- The July 2 Q-Brix run installed **Marketing Cloud Advanced (MCA)** — "Marketing Cloud on Core," running natively on the SDO on Data Cloud. The **data kits** (Step 4) are MCA's *on-core Data Cloud model* (DMOs/fields/mappings) — that's why they show "Deployed July 2" even though the MCE connection is brand new. They're empty model scaffolding.
+- **Marketing Cloud Engagement (MCE / ExactTarget)** is a *separate platform* (`mc.exacttarget.com`, MID 523019897 "MedVet"). **MCE+ (Step 3) is the bridge** that pipes ExactTarget data into that on-core model.
+- So "kits deployed" (model ready) ≠ "MCE data flowing." The missing MC streams are the gap between the two.
+
+**Next actions to investigate (deferred):**
+1. Find where MCE bundle → data stream *creation* actually happens (Marketing Performance "Go to Data Streams → New → Marketing Cloud" may be the real creator, distinct from the "Completed" checkmark; or a data-kit deploy tied to the ingestion BU).
+2. Once streams exist, run them (async, likely UI — same as the CRM streams in the DC-optimization Phase 1).
+3. Re-verify: `sf data360 data-stream list` should then show `MarketingCloud`/`ExactTarget`-connector streams populating engagement DMOs.
+
+---
+
 ## Prerequisites
 
 - Q-Brix'd SDO provisioned **after Mon Nov 10, 2025** (earlier SDOs lack the MCE+ licenses).
@@ -151,52 +176,125 @@ The `add*BusinessUnitsToDataSpaces` objects take `{ "mid": "<MID>", "dataspaceNa
 `{ "id": "3khKa0000008OL8IAM", "label": "MedVet_523019897", "mid": "523019897", "name": "sfmc_523019897" }`.
 This activation BU record is what a **DC→MC activation target** needs (the original "Phase 5" goal). ✅
 
-**Ingestion BU + data-space mapping — BLOCKED via this endpoint (⚠️ UI / data-source-gated):**
-- `addIngestionBusinessUnits` populates `activationBusinessUnits`, but `ingestionBusinessUnits` stays `[]` (the enterprise/parent MID resolves only as an activation BU here).
-- `addBusinessUnitsToDataSpaces` returns `BAD_REQUEST — "No business unit configured for ingestion, Please add business unit/s for ingestion"` regardless of order. Same error twice → hard stop.
-- **Why:** ingestion is registered through the wizard's **row 2 "Data Source Setup"** and the **Step 4 Marketing Data Kits**, not the connection record. The connection PATCH governs the *outbound/activation* side; ingestion/inbound is a separate guided-setup flow. Deferred to Step 4.
+**Ingestion BU — must be set via the UI wizard (⚠️):**
+- `addIngestionBusinessUnits` via PATCH populates `activationBusinessUnits` only — `ingestionBusinessUnits` stays `[]` (the enterprise/parent MID resolves as an activation BU via API). **The UI wizard's "select BUs to ingest data from" is what actually sets `ingestionBusinessUnits`** (confirmed 2026-07-06: after the human clicked through Data Source Setup + BU selection, `ingestionBusinessUnits` showed `sfmc_523019897`).
 
-> **Bottom line for a fresh SDO:** after the one manual OAuth login, the **activation** BU can be set with a single PATCH (no UI). Ingestion/data-space mapping waits for Step 4 (data kits), so there's no extra manual touch here for the outbound activation path.
+**Data-space mapping — programmatic, but ONLY after the ingestion BU is set (✅ ordering matters):**
+- `addBusinessUnitsToDataSpaces` returns `BAD_REQUEST — "No business unit configured for ingestion"` if attempted *before* the ingestion BU exists (this blocked us initially).
+- **Once the UI set the ingestion BU, the same PATCH succeeded** → `businessUnitsToDataSpaces` = `X523019897_default` → data space `0wSKa000000kCrmMAE`:
+```json
+{ "connectorType": "SalesforceMarketingCloud",
+  "addBusinessUnitsToDataSpaces": [ { "mid": "523019897", "dataspaceName": "default" } ] }
+```
+
+> **Dependency chain:** UI sets ingestion BU → THEN data-space mapping works (API PATCH or UI). **BUT** even with all three (ingestion BU + data-space mapping + activation BU) configured, **no MC data streams are created/running** — see the 🚩 KNOWN ISSUE at the top of this guide. Connection config ≠ data flowing.
 
 ---
 
-### Step 4 — Select Data Space + Install Marketing Data Kits  🔲
+### Step 4 — Select Data Space + Install Marketing Data Kits  ✅ (pre-done by Q-Brix)
 
 Guide: MC Engagement guided setup → **Basic Settings** → confirm a Data Space → Marketing Cloud app auto-installs → **Install** the Marketing Data Kits (one-click; auto-deploys data streams; ~20 min; retry on errors — flow data kit errors are non-blocking).
 
-**Programmatic hypothesis:** Test whether data-kit install / stream deploy can be triggered via API or `sf data360`. Likely UI one-click.
+#### The page (proven 2026-07-06)
 
-**What we actually did:** _(to be filled in)_
+Frontdoor to the guided-setup hub, then the left nav: **Marketing Cloud → Assisted Setup → Basic Settings**.
+```bash
+sf org open -o <org> --path "/lightning/setup/UnifiedMarketingAssistantHome/home" --url-only
+```
+`browser_navigate` to the frontdoor URL → in the left nav click **Basic Settings** (NOT the "Go to Basic Settings" external-link button on the hub card — that one didn't navigate for us).
+
+Basic Settings has three cards:
+1. **Enable Marketing Cloud** — button shows **"Enabled"** (already on).
+2. **Deploy Data Streams** (the Marketing Data Kits) — a progress ring + **"Update"** button. Clicking the card body opens a panel listing every kit with a per-kit status (`Deployed` / `Update Available` / `Not Deployed`).
+3. **Configure Identity Resolution Rulesets** — has a **"Generate Ruleset"** shortcut (this is the Step 6 entry point; see Step 6).
+
+#### Programmatic check first
+
+- `sf data360 data-kit` CLI exists but only exposes `status` / `dependencies` / `undeploy` — **no `install`/`deploy` verb**. So triggering a kit install is UI-only.
+- No SSOT REST list endpoint for kits (`/ssot/marketing-data-kits` → `NOT_FOUND`; `/ssot/data-kits` hangs). Kits are packaged metadata (`DataKitObjectTemplate`/`DataKitObjectDependency`), not an SSOT resource.
+- `sf data360 data-stream list` confirms current streams: **72 total, all `SalesforceDotCom`/`IngestApi` connectors** (the CRM kit); the MC-connector streams are created by these kits.
+
+#### What we actually did (2026-07-06) ✅
+
+**Q-Brix already did Step 4.** On Basic Settings for `qbrix_sdo`:
+- **Data Space** combobox already = **`default`** (our data space) — no change needed.
+- **Marketing Cloud** already **Enabled**.
+- **Marketing Data Kits: 12 of 13 show `Deployed` / `Complete`** — Sales, Marketing Setup Objects, Consent Objects, Flows Integration, SMS Channel, WhatsApp Channel, Mobile App Messaging, RCS Channel, + 4 more — all "Last updated July 02, 2026" (the Q-Brix provisioning date). Progress ring = **96.15%**.
+- The **Email Channel Data Kit** is also deployed (status `Complete`) but flags **`Update Available`** — a newer kit *version*, not a failed/missing install. Clicking **Update** once did not visibly trigger a redeploy (row stayed `Update Available`); per the hard-stop rule we did not re-click. **This is a non-blocking cosmetic version bump.**
+
+> **Bottom line for a fresh SDO:** Step 4 is effectively **pre-provisioned by Q-Brix** — data space confirmed, MC enabled, all required kits deployed. No manual action required. (If a kit ever shows `Not Deployed`, the manual fix is: Basic Settings → Deploy Data Streams card → **Update**, then retry on error — up to ~30 min async.)
 
 ---
 
-### Step 4 — Select Data Space + Install Marketing Data Kits  🔲
-
-Guide: MC Engagement guided setup → **Basic Settings** → confirm a Data Space → Marketing Cloud app auto-installs → **Install** the Marketing Data Kits (one-click; auto-deploys data streams; ~20 min; retry on errors — flow data kit errors are non-blocking).
-
-**Programmatic hypothesis:** Test whether data-kit install / stream deploy can be triggered via API or `sf data360`. Likely UI one-click.
-
-**What we actually did:** _(to be filled in)_
-
----
-
-### Step 5 — Install Marketing Performance  🔲
+### Step 5 — Install Marketing Performance  ⚠️ (prereqs pre-done by Q-Brix; one deliberate Install click remains)
 
 Guide: Setup → Marketing Cloud → Marketing Features → **Marketing Performance** → Go to Data Streams → New → Marketing Cloud → map MC BUs to Data Space(s) → select **Email Studio start** bundle + **SFMC Journey Activity Run**; repeat for **MobileConnect** (required for SDO). Then **Install** the Marketing Performance app (3–5 min) → assign the permission set.
 
 > ⚠️ Per guide "Demo Considerations": existing Data Cloud orgs with MCE-ingested data won't show in the new Reports/Dashboards until the 260 release.
 
-**What we actually did:** _(to be filled in)_
+#### The page (proven 2026-07-06)
+
+From the guided-setup hub (`/lightning/setup/UnifiedMarketingAssistantHome/home`), left nav: **Marketing Cloud → Assisted Setup → Marketing Features → Marketing Performance**. The panel has three sections:
+1. **Prerequisites** — a checklist. On `qbrix_sdo` **all items showed `Completed`**, including the guide's "**Create Data Streams for Marketing Cloud Engagement**" (the Email Studio start / SFMC Journey / MobileConnect bundles) — **Q-Brix already deployed these**, so the guide's "Go to Data Streams → New → select bundles" sub-flow was not needed. (Optional: Personalization, Web Tracking, Flow Performance — also `Completed`; Email/SMS Conversion Reporting toggles = Off.)
+2. **Install Marketing Performance** — an **`Install`** button. ⚠️ On-screen warning: *"Using the Marketing Performance feature consumes Data Cloud credits, which can increase your bill."* This is the one deliberate action.
+3. **Assign Marketing Performance Permissions** — needs **Tableau Next Included App Business User** perm set → **already assigned** (Step 1). ✅
+
+#### Programmatic vs UI
+
+The prereq data streams and permission set are already in place (both scriptable / pre-done). The **Install click itself is UI-gated** — no CLI/REST verb found for triggering the Marketing Performance app install.
+
+> ⚠️ **Browser-automation caveat (proven 2026-07-06):** clicking the **Install** button via browser MCP (both by node ID and by aria-label) reported success but the button did **not** visibly change state — same friction pattern as the connection "Manage" button in Step 3. **Reliable path: the human clicks Install** while authenticated (they're already logged in from Step 3). After clicking, the install runs 3–5 min async; watch the Setup notifications (bell) for a Marketing Performance / Data Cloud completion notice.
+
+**What we actually did (2026-07-06):** Navigated to the Marketing Performance panel; confirmed **all prerequisites `Completed`** (incl. MCE data-stream bundles — Q-Brix pre-deployed) and the **permission set already assigned**. Attempted the **Install** click via automation twice — button unresponsive to CDP clicks (hard-stop honored). **Handed the single Install click to the human.** _(Install completion: to be confirmed.)_
 
 ---
 
-### Step 6 — Create Identity Resolution Ruleset "MC Subscriber Key"  🔲
+### Step 6 — Create Identity Resolution Ruleset "MC Subscriber Key"  ✅ FULLY PROGRAMMATIC (REST, 2026-07-06)
 
 Distinct from any email/phone ruleset. Guide steps: Identity Resolutions → New → Create New Ruleset → Data Space + Primary DMO = **Individual** → name "MC Subscriber Key" → Configure Match Rules → Custom Rule → DMO = **Party Identification**, Field = **Identification Number**, Method = **Exact** → Party Identification Type = **Person Identifier**, Name = **MC Subscriber Key** → Save.
 
-**Programmatic hypothesis:** We proved IR rulesets can be created/published via REST PATCH (see `data-cloud.md` Step 5 + `post-data-cloud-deployment-optimizations.md` Phase 3). Attempt REST first; the match criterion here is Party Identification / Identification Number rather than email/phone.
+**✅ Done end-to-end via REST — no UI needed.** Created ruleset `MC Subscriber Key` (`1irKa0000008Pw5IAE`) and it **auto-published + auto-ran** (job went to `IN_PROGRESS` within ~20s, same behavior as `IND1`). `doesRunAutomatically: true`.
 
-**What we actually did:** _(to be filled in)_
+**The working POST** (`POST /services/data/v64.0/ssot/identity-resolutions`):
+```json
+{
+  "label": "MC Subscriber Key",
+  "description": "Identity Resolution for MC Engagement Subscriber Key (Party Identification / Person Identifier)",
+  "configurationType": "individual",
+  "doesRunAutomatically": true,
+  "matchRules": [{
+    "label": "MC Subscriber Key",
+    "criteria": [{
+      "entityName": "ssot__PartyIdentification__dlm",
+      "fieldName": "ssot__IdentificationNumber__c",
+      "matchMethodType": "exact",
+      "caseSensitiveMatch": false,
+      "shouldMatchOnBlank": false,
+      "partyIdentificationInfo": { "partyName": "MC Subscriber Key" }
+    }]
+  }],
+  "reconciliationRules": [{
+    "entityName": "ssot__Individual__dlm", "ruleType": "lastupdated",
+    "shouldIgnoreEmptyValue": true, "sources": [], "fields": []
+  }]
+}
+```
+
+**Schema discovery (the errors self-documented it, like the connection PATCH):**
+- A Party-Identification match criterion **requires** a nested **`partyIdentificationInfo.partyName`** (this is the guide's "Party Identification Type Name = MC Subscriber Key"). Omitting it → `INVALID_INPUT: partyIdentificationInfo.partyName ... is empty`.
+- Do **NOT** add `partyIdentificationType` inside it → `JSON_PARSER_ERROR: Unrecognized field "partyIdentificationType"`. `partyName` alone is accepted.
+- Use `matchMethodType: "exact"` (not `exactnormalized`, which is for email/phone).
+- Field names: `ssot__PartyIdentification__dlm` / `ssot__IdentificationNumber__c`.
+
+**Verify:**
+```bash
+sf api request rest "/services/data/v64.0/ssot/identity-resolutions/1irKa0000008Pw5IAE" -o <org>
+# lastJobStatus: NEW → IN_PROGRESS → SUCCESS (auto)
+```
+
+> ⚠️ **Data caveat:** `ssot__PartyIdentification__dlm` currently has **0 rows** (no MC Subscriber Key data — tied to the 🚩 KNOWN ISSUE: no MCE data flowing). The ruleset config is correct and live, but it will resolve 0 profiles until MC engagement data lands in the PartyIdentification DMO. This is expected scaffolding, not a failure.
+
+**What we actually did (2026-07-06):** POSTed the ruleset via REST (3 attempts — the first two surfaced the `partyName` requirement and the rejected `partyIdentificationType` key). Ruleset `1irKa0000008Pw5IAE` created, auto-published, job `IN_PROGRESS`. Both rulesets now coexist: `Individual Identity Resolution` (`IND1`, email/phone, SUCCESS/501 profiles) + `MC Subscriber Key` (new).
 
 ---
 
@@ -217,9 +315,9 @@ Guide: Setup → "Reporting and Optimization" → Customer Engagement → Config
 | 1 Permission Sets | ✅ Yes | CLI `sf org assign permset` | Q-Brix pre-did it |
 | 2 Data Cloud Setup | ⚠️ Partial | streams UI-gated, rest CLI/REST | done in prior workstream |
 | 3 Connect MC Engagement | ⚠️ 1 manual login | direct URL `MultipleMcSetup/home` + New/Save programmatic; row-1 credential login is manual; **activation BU set via PATCH** | one-time per org; MFA. Activation BU ✅ scriptable; ingestion BU + data-space mapping defer to Step 4 (data kits) |
-| 4 Data Kits | ❓ TBD | | |
-| 5 Marketing Performance | ❓ TBD | | |
-| 6 IR "MC Subscriber Key" | ❓ likely REST | | |
+| 4 Data Kits | ✅ pre-done by Q-Brix | UI-only if ever needed (no CLI install verb) | data space `default` confirmed, MC enabled, 12/13 kits deployed; Email kit has cosmetic "Update Available" |
+| 5 Marketing Performance | ⚠️ 1 UI click | prereqs pre-done (streams + perm set); Install button is UI-only & unresponsive to automation | human clicks Install (credit-consuming); 3–5 min async |
+| 6 IR "MC Subscriber Key" | ✅ Yes — REST | `POST /ssot/identity-resolutions` | fully programmatic; auto-publishes+runs; needs `partyIdentificationInfo.partyName`; `1irKa0000008Pw5IAE` |
 | 7 Data Graph | ❓ TBD | | |
 
 ---
@@ -231,7 +329,8 @@ Guide: Setup → "Reporting and Optimization" → Customer Engagement → Config
 | Assistant Home cards / `UmaMarketingCloudEngagement` never show a connection "New" button | Those are MC-Next readiness pages, not the connector | Go directly to `/lightning/setup/MultipleMcSetup/home` |
 | PATCH `JSON_PARSER_ERROR: Unrecognized field "ingestionBusinessUnits"` | GET read-field names aren't valid PATCH input | Use the `add*`/`remove*` write verbs (see BU-mapping block) |
 | PATCH `JSON_PARSER_ERROR: Unrecognized field "businessUnit"` | Wrong nested key in data-space object | Use `{ "mid": ..., "dataspaceName": ... }` |
-| PATCH `BAD_REQUEST — No business unit configured for ingestion` | Data-space mapping requires an *ingestion* BU, which this endpoint won't set for the enterprise MID | Do ingestion/data-space mapping via wizard row 2 / Step 4 data kits, not the connection PATCH |
+| PATCH `BAD_REQUEST — No business unit configured for ingestion` | Data-space mapping attempted before the ingestion BU exists | Set the ingestion BU FIRST via the UI wizard ("select BUs to ingest"), THEN the `addBusinessUnitsToDataSpaces` PATCH succeeds |
+| Connection fully configured but **0 Marketing Cloud data streams** in Data Cloud | Connection config (BU + bundles + data-space map) does not create/run streams; the "Create Data Streams = Completed" checkmark is misleading | OPEN — see 🚩 KNOWN ISSUE at top of guide. Stream creation + run is a separate step still being investigated |
 | SOAP `The Request Property(s) IsActive do not match ... AccountUser` | Wrong property name | Use `ActiveFlag` |
 
 ---
@@ -240,4 +339,6 @@ Guide: Setup → "Reporting and Optimization" → Customer Engagement → Config
 
 - **2026-07-06** — Guide created. Verified Steps 1 (perm sets) & 2 (Data Cloud) already satisfied. Confirmed Step 3 not started (`MktDataConnection` = 0). Paused before Step 3 OAuth for credential handling.
 - **2026-07-06** — Step 3 credentials **DONE**. Key discovery: the connector "New" button lives at `/lightning/setup/MultipleMcSetup/home`, NOT the Assistant Home card maze or the `UmaMarketingCloudEngagement` readiness page. Created connection "MCE Connection" (`1WMKa000000Gpx3OAC`); human did the one manual MC login + MFA. Verified MC user prereqs via SOAP first. Connection confirmed via `/ssot/connections?connectorType=SalesforceMarketingCloud`.
+- **2026-07-06** — Step 5 (Marketing Performance): all **prerequisites `Completed`** on `qbrix_sdo` — incl. the MCE data-stream bundles (Q-Brix pre-deployed) and the Tableau perm set (Step 1). Remaining = one **Install** click (warns it consumes Data Cloud credits). Automation clicks on the Install button were unresponsive (same as the Step 3 Manage button); handed the click to the human. Install completion pending.
+- **2026-07-06** — Step 4 (Data Space + Marketing Data Kits) found **already provisioned by Q-Brix** (July 02). Basic Settings shows data space `default` confirmed, Marketing Cloud enabled, 12/13 kits `Deployed` (96.15% ring). Email Channel kit shows non-blocking `Update Available`. `sf data360 data-kit` CLI has no install verb → install is UI-only, but no install was needed. No manual touch for a fresh SDO.
 - **2026-07-06** — Step 3 BU mapping investigated. MC side has one BU: enterprise `MedVet` (MID 523019897). **Activation BU is fully programmable** via connection PATCH (`addIngestionBusinessUnits: ["523019897"]` → provisions activation BU `sfmc_523019897` / `3khKa0000008OL8IAM`) — this satisfies the DC→MC activation-target need. **Ingestion BU + data-space mapping is NOT settable via this endpoint** (returns "No business unit configured for ingestion"); it belongs to wizard row 2 / Step 4 data kits. Reverse-engineered the full PATCH schema from the 400 errors (documented above).
