@@ -4,12 +4,16 @@
 |---|---|
 | Guide (being written) | `setup-guides/marketing-cloud-engagement-plus.md` |
 | Source guide | Winter '26 MCE+ Setup Guide (Slack `F09BLQQ71FB`) |
-| Current Step | Steps 1–4, 6 DONE. Step 5 = 1 human Install click pending. **NEXT: Step 7 (Data Graph)**. 🚩 Open issue: no MC data streams (see guide) |
+| Current Step | **Step 7 (Data Graph for Personalization) — IN PROGRESS**. Steps 1–4 & 6 DONE. Step 5 = 1 human Install click pending. 🚩 Open issue: no MC data streams (see guide) |
 | Status | In Progress — started 2026-07-06 |
 | Last Updated | 2026-07-06 |
 | Scope | Required Steps 1–7 only (optional features deferred to a later workstream) |
 
-> **⏸️ RESUME HERE:** Steps 1 & 2 verified complete. Next real work is **Step 3 (Connect MC Engagement)** — the OAuth handshake. Needs one MFA login from the user. **This is one-time per org, not per-demo.** Talk to the user before driving the browser.
+> **⏸️ RESUME HERE:** On **Step 7 — Create Data Graph for Personalization**. Test REST/metadata creation first (Data Graph on Unified Individual + Contact Point Email/Phone + engagement objects); may be UI-only.
+> **Plan (user decision 2026-07-06):** Finish MCE+ (Steps 5 & 7) → **then** do MCA setup as its own workstream. Reorder only if MCA forces a rework. Fresh-SDO best order for next dev round: DC + MCA to completion/verification FIRST, then MCE+.
+> **Also pending:** Step 5's single human **Install** click on the Marketing Performance page (billing-impacting; button unresponsive to automation).
+> **🚩 Open issue to revisit:** connection fully configured but **0 Marketing Cloud data streams** flowing — see the 🚩 KNOWN ISSUE section in the setup guide.
+> **⚠️ Open architectural concern:** MCA-vs-MCE+ identity model (shared vs. separate IR ruleset/graph) + sequencing — see Notes 2026-07-06. Resolve during MCA setup.
 
 ---
 
@@ -67,6 +71,17 @@ Scoring Rules, Einstein/Agentforce topics, Einstein Segment Creation, Send Time 
 ---
 
 ## Notes
+
+### 2026-07-06 — ⚠️ OPEN ARCHITECTURAL CONCERN: identity model (MCA vs MCE+) + sequencing
+
+Raised by the user; **noted now, deliberately deferred.** Decision: **finish MCE+ (Steps 5 & 7) first, then do MCA setup.** If MCA setup reveals we need to redo identity/graph work, reconsider the order then. For the *next* round of dev testing from a fresh SDO, the intended best order is: **Data Cloud + MCA to completion & verification FIRST, then add MCE+.**
+
+**The concern (to resolve during/after MCA setup):**
+- **Do MCA and MCE+ need separate IR rulesets + data graphs, or one shared?** Both operate on the *same* Data Cloud (data space `default`, same `Individual` DMO), so identity resolution and data graphs are Data-Cloud-level objects that *can* be shared. The ideal architecture is **ONE unified individual** enriched with all match keys (email + phone + MC subscriber key), not two parallel identities. Match rules are a list — a single ruleset can hold Email + Phone + Subscriber Key and unify on *any* match.
+- **🚩 What we may have actually done (needs verification):** Step 6 created a *separate* ruleset `MC Subscriber Key` (`1irKa0000008Pw5IAE`) → unified DMO `UnifiedIndividual__dlm`, while the existing `IND1` (email/phone) → `UnifiedssotIndividualInd1__dlm`. **Two different golden-record DMOs = potential identity fragmentation** (the anti-pattern). The cleaner design was likely to *add* the subscriber-key match rule to the existing `IND1` ruleset. NOT yet confirmed whether MCA/Q-Brix expects a specific canonical ruleset — verify before treating as settled.
+- **Sequencing:** MCA's own setup calls for IR + data graph. We went Data Cloud → MCE+ without verifying MCA is complete (Q-Brix left DC streams unrun; it may have left MCA half-configured too). Ties to the 🚩 0-MC-data-streams issue below — possible evidence the MCA↔MCE link is incomplete.
+
+**Action for MCA workstream (next):** (1) audit what MCA needs & what Q-Brix left undone (IR ruleset expectations, data graph, other MCA config); (2) decide the canonical identity model; (3) revisit whether Step 6's separate ruleset and Step 7's graph should be folded into MCA's.
 
 ### 2026-07-06 — Step 3 BU mapping (activation programmatic, ingestion deferred)
 - MC side has exactly **one BU**: enterprise `MedVet` (MID 523019897) — verified via SOAP `Retrieve ObjectType=BusinessUnit`. So BU mapping is single-BU, not multi-select.
