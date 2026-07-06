@@ -1,0 +1,88 @@
+# Workstream: MC Engagement+ Setup
+
+| Field | Value |
+|---|---|
+| Guide (being written) | `setup-guides/marketing-cloud-engagement-plus.md` |
+| Source guide | Winter '26 MCE+ Setup Guide (Slack `F09BLQQ71FB`) |
+| Current Step | Step 3 — credentials DONE; activation BU mapped via PATCH; ingestion mapping deferred to Step 4. **NEXT: Step 4 (data kits)** |
+| Status | In Progress — started 2026-07-06 |
+| Last Updated | 2026-07-06 |
+| Scope | Required Steps 1–7 only (optional features deferred to a later workstream) |
+
+> **⏸️ RESUME HERE:** Steps 1 & 2 verified complete. Next real work is **Step 3 (Connect MC Engagement)** — the OAuth handshake. Needs one MFA login from the user. **This is one-time per org, not per-demo.** Talk to the user before driving the browser.
+
+---
+
+## Context
+
+Supersedes the "Phase 5" framing in `qbrix-audit.md`. Rather than just creating the DC→MC activation target, we're following the full **Winter '26 Marketing Cloud Engagement+ Setup Guide** to get MCE+ stood up on `qbrix_sdo` — establishing the connection AND determining, at each step, how much can be done programmatically vs. UI-gated. Output is a reusable setup guide in the same format as our other `setup-guides/`.
+
+**Note on direction:** This guide is largely *bidirectional* / MC→DC ingestion (bundles, data kits, MC data streams into Data Cloud), which complements the existing `data-cloud-to-marketing-cloud.md` (DC segments → MC Data Extensions, the outbound path).
+
+**Key learning already captured:** The MC Connection OAuth is **one-time per org**. Within an org it's set-and-forget; a fresh SDO would need its own one-time MFA login.
+
+---
+
+## Step-by-step (from the Winter '26 guide)
+
+### Required
+
+- [x] **Step 1 — Apply Permission Sets** (MC Admin, Data Cloud Architect, Tableau Next Included App Business User)
+  - ✅ All three already assigned by Q-Brix. Verified via SOQL 2026-07-06. Fully programmatic if ever needed (`sf org assign permset`).
+- [x] **Step 2 — Setup Data Cloud**
+  - ✅ Satisfied by our earlier Phases 1–4 (streams run, DMOs populated, IR published, segments proven). See `docs/post-data-cloud-deployment-optimizations.md`.
+- [x] **Step 3 — Connect MC Engagement** ✅ (connection + activation BU done; ingestion mapping belongs to Step 4)
+  - ✅ Connection "MCE Connection" (`1WMKa000000Gpx3OAC`) created at `/lightning/setup/MultipleMcSetup/home` → New → Save → Manage (row 1). Human did the one manual MC login + MFA.
+  - ✅ Prereqs verified via SOAP: `mcdo-philip.kopp` IsAPIUser=true, active, Enterprise_2 "MedVet" (MID 523019897).
+  - ✅ **Activation BU mapped via connection PATCH** (`addIngestionBusinessUnits: ["523019897"]` → `activationBusinessUnits` now has `sfmc_523019897` / `3khKa0000008OL8IAM`). Fully programmatic — this is the DC→MC activation-target enabler.
+  - ⚠️ **Ingestion BU + data-space mapping NOT settable via connection PATCH** ("No business unit configured for ingestion"). Belongs to wizard row 2 / Step 4 data kits. PATCH schema fully reverse-engineered (see setup guide).
+- [ ] **Step 4 — Select Data Space + Install Marketing Data Kits**
+  - One-click install of data kits, auto-deploys data streams (~20 min). Test whether API can trigger.
+- [ ] **Step 5 — Install Marketing Performance**
+  - Tableau Next dashboards + MC data streams (Email Studio start bundle, SFMC Journey Activity Run, MobileConnect required for SDO).
+- [ ] **Step 6 — Create IR Ruleset "MC Subscriber Key"**
+  - NEW ruleset on Individual, match on Party Identification → Identification Number (Person Identifier / MC Subscriber Key). Distinct from our existing `IND1` (email/phone). Likely REST-doable (we proved IR PATCH works).
+- [ ] **Step 7 — Create Data Graph for Personalization**
+  - Data Graph on Unified Individual (+ Contact Point Email/Phone, engagement objects). Needed for Flow personalization/decisioning.
+
+### Optional (deferred — not in this workstream's scope)
+Scoring Rules, Einstein/Agentforce topics, Einstein Segment Creation, Send Time Optimization, Company Address, Digital Wallet Q-Brix.
+
+---
+
+## Programmatic vs. UI — running tally
+
+| Step | Method that worked | Notes |
+|---|---|---|
+| 1 | ✅ CLI / already done | Q-Brix pre-assigned all 3 |
+| 2 | ✅ CLI/REST (prior phases) | streams UI-gated, rest programmatic |
+| 3 | ⚠️ 1 manual login, else scriptable | direct URL `MultipleMcSetup/home`; New/Save automatable, credential login manual (MFA); **activation BU set via PATCH**; ingestion mapping → Step 4 |
+| 4 | TBD | |
+| 5 | TBD | |
+| 6 | TBD | expected REST |
+| 7 | TBD | |
+
+---
+
+## Notes
+
+### 2026-07-06 — Step 3 BU mapping (activation programmatic, ingestion deferred)
+- MC side has exactly **one BU**: enterprise `MedVet` (MID 523019897) — verified via SOAP `Retrieve ObjectType=BusinessUnit`. So BU mapping is single-BU, not multi-select.
+- **Activation BU mapping is fully programmatic**: connection PATCH `addIngestionBusinessUnits: ["523019897"]` provisions the activation BU `sfmc_523019897` (`3khKa0000008OL8IAM`). This is the piece the old "Phase 5" DC→MC activation target needed — so activation targets are now unblocked without UI.
+- **Ingestion BU + data-space mapping cannot be set via the connection PATCH** — `ingestionBusinessUnits` stays `[]` and data-space mapping errors "No business unit configured for ingestion". That flow lives in wizard row 2 (Data Source Setup) / Step 4 data kits, not the connection record.
+- Reverse-engineered the full PATCH schema from successive 400s: verbs `add/removeBusinessUnitsToDataSpaces`, `add/removeIngestionBusinessUnits`, `add/removeActivationBusinessUnits`, `connectorType`, `createProfileBuMappings`; data-space obj = `{mid, dataspaceName}`. All captured in the setup guide.
+- Hit the hard-stop rule cleanly on the ingestion verb (same error twice) → moved on rather than a 3rd attempt.
+
+### 2026-07-06 — Step 3 credentials connected
+- **The one manual step confirmed:** after an agent creates the connection (New → name → Save), a human must complete the MC login + MFA on wizard row 1 "Enter Credentials". Everything up to and after that is automatable.
+- **Critical navigation discovery:** the connector "New" button is ONLY at `/lightning/setup/MultipleMcSetup/home`. The Assistant Home card maze and the `UmaMarketingCloudEngagement` "Connect Data" page (MC-Next email/SMS domain sharing) are dead ends — burned ~15 min circling them. Documented in the setup guide's "wrong pages" callout.
+- Frontdoor trick (`sf org open --path "/lightning/setup/MultipleMcSetup/home" --url-only`) bridges CLI auth to the browser and lands directly on the connector page.
+- Connection "MCE Connection" = `1WMKa000000Gpx3OAC`, EID 523019897. `MktDataConnection` 0→2.
+- Next: finish BU→data-space mapping (wizard rows 2–4).
+
+### 2026-07-06 — Workstream created
+- Read the Winter '26 MCE+ guide (Slack `F09BLQQ71FB`).
+- Audited starting state: **Step 1 perm sets all present**, **Step 2 done** (prior phases), **Step 3 not started** (`MktDataConnection` count = 0, activation targets = 0).
+- Scope set to required Steps 1–7 (user decision). Optional features deferred.
+- Established that MC Connection OAuth is one-time per org, not per-demo — the only structurally non-automatable piece for a fresh SDO.
+- Paused before Step 3 to sort out MC credential handling with the user.
