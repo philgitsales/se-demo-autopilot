@@ -241,7 +241,7 @@ Basic Settings has three cards:
 
 ---
 
-### Step 5 — Install Marketing Performance  ⚠️ (prereqs pre-done by Q-Brix; one deliberate Install click remains)
+### Step 5 — Install Marketing Performance  ✅ (prereqs pre-done by Q-Brix; Install click done by human, confirmed 2026-07-07)
 
 Guide: Setup → Marketing Cloud → Marketing Features → **Marketing Performance** → Go to Data Streams → New → Marketing Cloud → map MC BUs to Data Space(s) → select **Email Studio start** bundle + **SFMC Journey Activity Run**; repeat for **MobileConnect** (required for SDO). Then **Install** the Marketing Performance app (3–5 min) → assign the permission set.
 
@@ -260,7 +260,10 @@ The prereq data streams and permission set are already in place (both scriptable
 
 > ⚠️ **Browser-automation caveat (proven 2026-07-06):** clicking the **Install** button via browser MCP (both by node ID and by aria-label) reported success but the button did **not** visibly change state — same friction pattern as the connection "Manage" button in Step 3. **Reliable path: the human clicks Install** while authenticated (they're already logged in from Step 3). After clicking, the install runs 3–5 min async; watch the Setup notifications (bell) for a Marketing Performance / Data Cloud completion notice.
 
-**What we actually did (2026-07-06):** Navigated to the Marketing Performance panel; confirmed **all prerequisites `Completed`** (incl. MCE data-stream bundles — Q-Brix pre-deployed) and the **permission set already assigned**. Attempted the **Install** click via automation twice — button unresponsive to CDP clicks (hard-stop honored). **Handed the single Install click to the human.** _(Install completion: to be confirmed.)_
+**What we actually did (2026-07-06):** Navigated to the Marketing Performance panel; confirmed **all prerequisites `Completed`** (incl. MCE data-stream bundles — Q-Brix pre-deployed) and the **permission set already assigned**. Attempted the **Install** click via automation twice — button unresponsive to CDP clicks (hard-stop honored). **Handed the single Install click to the human.**
+
+**✅ CONFIRMED COMPLETE (2026-07-07):** Returned to the Marketing Cloud setup assistant hub → Channels and Analytics. The **Marketing Performance card now shows a green checkmark + "1 of 1 Steps Completed"** (was pending/unconfirmed last session) — Salesforce's own guided-setup completion indicator. The human clicked Install between sessions. **Do NOT click Install again — it's already installed; re-clicking would be the credit-consuming action.** The "Update Available" badge persists but is the same non-blocking cosmetic flag as the Email kit (not a blocker).
+> ⚠️ Verification caveat: could not drill *into* the panel to see the button literally read "Installed" — the "Set Up Marketing Performance" button is the same UI element that's unresponsive to browser automation (documented). The green check + 1/1 on the hub card is the authoritative completion signal used instead.
 
 ---
 
@@ -356,7 +359,7 @@ Created graph **`Individual_360_Personalization`** (`0g7Ka000000GoynIAC`), retur
 | 2 Data Cloud Setup | ⚠️ Partial | streams UI-gated, rest CLI/REST | done in prior workstream |
 | 3 Connect MC Engagement | ⚠️ 1 manual login | direct URL `MultipleMcSetup/home` + New/Save programmatic; row-1 credential login is manual; **activation BU set via PATCH** | one-time per org; MFA. Activation BU ✅ scriptable; ingestion BU + data-space mapping defer to Step 4 (data kits) |
 | 4 Data Kits | ✅ pre-done by Q-Brix | UI-only if ever needed (no CLI install verb) | data space `default` confirmed, MC enabled, 12/13 kits deployed; Email kit has cosmetic "Update Available" |
-| 5 Marketing Performance | ⚠️ 1 UI click | prereqs pre-done (streams + perm set); Install button is UI-only & unresponsive to automation | human clicks Install (credit-consuming); 3–5 min async |
+| 5 Marketing Performance | ⚠️ 1 UI click (done) | prereqs pre-done (streams + perm set); Install button is UI-only & unresponsive to automation | human clicked Install; ✅ confirmed complete 2026-07-07 (hub card green check, 1/1) |
 | 6 IR "MC Subscriber Key" | ✅ Yes — REST | `POST /ssot/identity-resolutions` | fully programmatic; auto-publishes+runs; needs `partyIdentificationInfo.partyName`; `1irKa0000008Pw5IAE` |
 | 7 Data Graph | ✅ Yes — CLI | `sf data360 data-graph create -o <org> -f <def.json>` | NOT UI-only. `Individual_360_Personalization` (`0g7Ka000000GoynIAC`) status `ready`. Repo template is a broken stub — see Step 7 payload gotchas |
 

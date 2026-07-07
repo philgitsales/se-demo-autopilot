@@ -4,12 +4,12 @@
 |---|---|
 | Guide (being written) | `setup-guides/marketing-cloud-engagement-plus.md` |
 | Source guide | Winter '26 MCE+ Setup Guide (Slack `F09BLQQ71FB`) |
-| Current Step | **Steps 1–4, 6, 7 DONE.** Only Step 5 remains = 1 human Install click. 🚩 Open issue: no MC data streams (see guide) |
-| Status | In Progress — started 2026-07-06 |
+| Current Step | **ALL required Steps 1–7 DONE ✅.** MCE+ setup complete. 🚩 Open issue: no MC data streams (see guide). ⚠️ Identity-model concern → resolve in MCA audit (next) |
+| Status | **Complete** (required scope) — 2026-07-07 |
 | Last Updated | 2026-07-07 |
 | Scope | Required Steps 1–7 only (optional features deferred to a later workstream) |
 
-> **⏸️ RESUME HERE:** Only **Step 5 (Marketing Performance)** left — one human **Install** click (billing-impacting; button unresponsive to automation). All other required steps done.
+> **✅ MCE+ REQUIRED SCOPE COMPLETE (2026-07-07).** Step 5 confirmed done (guided-setup hub card shows green check + 1/1; human clicked Install between sessions — do NOT re-click, it's credit-consuming). **Next workstream: MCA audit** — resolve the identity-model concern (fold Step 6 ruleset + Step 7 graph into MCA's canonical IDR + Data Graph). Two open items carry forward: 🚩 0 MC data streams, ⚠️ identity fragmentation.
 > **Step 7 (Data Graph) ✅ DONE 2026-07-07 — fully programmatic via CLI** (`sf data360 data-graph create`). Created `Individual_360_Personalization` (`0g7Ka000000GoynIAC`), status `ready`, verified. Def at `data-cloud-setup/data-graph-individual-360.json`. Rooted on IND1 unified individual — see identity-model concern below.
 > **Plan (user decision 2026-07-06):** Finish MCE+ (Steps 5 & 7) → **then** do MCA setup as its own workstream. Reorder only if MCA forces a rework. Fresh-SDO best order for next dev round: DC + MCA to completion/verification FIRST, then MCE+.
 > **✅ SEQUENCING CONFIRMED (colleagues, 2026-07-07):** Correct order is **MCA fully set up FIRST, THEN MCE+ integrated into MCA's existing Data Graph + IDR** — not parallel objects. **We built this backwards** (MCE+ identity/graph before MCA verified). OK for this demo, but Step 6 ruleset + Step 7 graph may need to be folded into MCA's canonical objects during the MCA audit. Documented in setup guide's "Recommended Sequencing" section. Next: run Step 5, then kick off MCA audit.
@@ -46,8 +46,8 @@ Supersedes the "Phase 5" framing in `qbrix-audit.md`. Rather than just creating 
   - 🚩 **KNOWN ISSUE (open):** connection fully configured, but **still 0 Marketing Cloud data streams** in Data Cloud (all 72 streams are CRM). Config ≠ data flowing. "Create Data Streams for MCE = Completed" checkmark is misleading. See setup guide's 🚩 KNOWN ISSUE section. Deferred for investigation.
 - [x] **Step 4 — Select Data Space + Install Marketing Data Kits** ✅ (pre-done by Q-Brix)
   - Basic Settings (Marketing Cloud → Assisted Setup → Basic Settings): data space `default` already confirmed, MC enabled, **12/13 Marketing Data Kits `Deployed`** (July 02 provisioning). Email Channel kit shows non-blocking `Update Available`. No CLI install verb (`data360 data-kit` = status/dependencies/undeploy only) → UI-only, but no install was needed.
-- [~] **Step 5 — Install Marketing Performance** ⚠️ (prereqs done; one Install click pending human)
-  - All prerequisites `Completed` on `qbrix_sdo`: MCE data-stream bundles pre-deployed by Q-Brix, Tableau Next perm set already assigned (Step 1). Remaining = one **Install** click (warns it consumes Data Cloud credits, 3–5 min async). Automation clicks were unresponsive to the button (same friction as Step 3 Manage) → handed to human. **Awaiting human Install click + completion confirmation.**
+- [x] **Step 5 — Install Marketing Performance** ✅ (confirmed complete 2026-07-07)
+  - All prerequisites `Completed` on `qbrix_sdo`: MCE data-stream bundles pre-deployed by Q-Brix, Tableau Next perm set already assigned (Step 1). Install click (credit-consuming) was handed to the human last session. **Confirmed 2026-07-07:** the Marketing Cloud setup assistant hub's Marketing Performance card shows a green checkmark + "1 of 1 Steps Completed" — the human clicked Install between sessions. Caveat: couldn't drill into the panel (that button is the unresponsive-to-automation one); used the hub card's completion indicator as authoritative. Do NOT re-click Install.
 - [x] **Step 6 — Create IR Ruleset "MC Subscriber Key"** ✅ FULLY PROGRAMMATIC (REST)
   - Created `MC Subscriber Key` (`1irKa0000008Pw5IAE`) via `POST /ssot/identity-resolutions` — match on `ssot__PartyIdentification__dlm.ssot__IdentificationNumber__c` (exact) + nested `partyIdentificationInfo.partyName`. Auto-published + job `IN_PROGRESS`. Coexists with `IND1` (email/phone). ⚠️ resolves 0 profiles for now (PartyIdentification DMO empty — tied to the known MC-data-flow issue). Full POST body + schema gotchas in setup guide.
 - [x] **Step 7 — Create Data Graph for Personalization** ✅ FULLY PROGRAMMATIC (CLI, 2026-07-07)
