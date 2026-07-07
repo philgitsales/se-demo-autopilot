@@ -76,7 +76,7 @@ The MC Engagement connector uses several Salesforce objects working together:
 ### Step 2: Verify Connection State
 
 ```bash
-sf data query --query "SELECT Id, DeveloperName, MasterLabel, ConnectionState, DataConnectorType, IsSentosEnabled FROM MktDataConnection WHERE DataConnectorType = 'SalesforceMarketingCloud'" --target-org {alias}
+sf data query --query "SELECT Id, DeveloperName, MasterLabel, ConnectionState, DataConnectorType, IsSentosEnabled FROM MktDataConnection WHERE DataConnectorType = 'SalesforceMarketingCloud'" --target-org <org>
 ```
 
 Expected result: `ConnectionState = ACTIVE`, `IsSentosEnabled = True`
@@ -164,21 +164,21 @@ Defines where segments can be sent.
 ```bash
 # Set connection to ACTIVE
 sf data update record --sobject MktDataConnection \
-  --record-id {connectionId} \
+  --record-id <connectionId> \
   --values "ConnectionState=ACTIVE" \
-  --target-org {alias}
+  --target-org <org>
 
 # Enable segment activation (IsSentosEnabled = "Send To Segment")
 sf data update record --sobject MktDataConnection \
-  --record-id {connectionId} \
+  --record-id <connectionId> \
   --values "IsSentosEnabled=true" \
-  --target-org {alias}
+  --target-org <org>
 ```
 
 ### Query Segments (Data Cloud API)
 
 ```bash
-sf api request rest "/services/data/v67.0/ssot/segments" --target-org {alias}
+sf api request rest "/services/data/v67.0/ssot/segments" --target-org <org>
 ```
 
 Returns:
@@ -194,7 +194,7 @@ Returns:
 ### Query Activation Targets (Data Cloud API)
 
 ```bash
-sf api request rest "/services/data/v67.0/ssot/activation-targets" --target-org {alias}
+sf api request rest "/services/data/v67.0/ssot/activation-targets" --target-org <org>
 ```
 
 ### Create Activation Target (Data Cloud API — partial)
@@ -203,7 +203,7 @@ sf api request rest "/services/data/v67.0/ssot/activation-targets" --target-org 
 sf api request rest "/services/data/v67.0/ssot/activation-targets" \
   --method POST \
   --body '{"name":"Target Name","platformType":"SalesforceMarketingCloud","connector":{"name":"Connection Name"}}' \
-  --target-org {alias}
+  --target-org <org>
 ```
 
 **Known issue**: Returns `"Required Marketing Cloud Connector Details are not present"` even with valid connection name. The MC connector details are stored internally by the wizard and aren't exposed via the API. **Use the Data Cloud UI to create activation targets.**
@@ -211,7 +211,7 @@ sf api request rest "/services/data/v67.0/ssot/activation-targets" \
 ### Query Data Spaces
 
 ```bash
-sf api request rest "/services/data/v67.0/ssot/data-spaces" --target-org {alias}
+sf api request rest "/services/data/v67.0/ssot/data-spaces" --target-org <org>
 ```
 
 ---
@@ -312,24 +312,14 @@ These were deployed to support the connection but may not be strictly required i
 
 ---
 
-## SDO-Specific IDs
+## Org-Specific Values
 
-| Resource | ID/Value |
-|----------|----------|
-| MC Connection (API-created) | `9cgg70000004NHNAA2` |
-| MC Connection DeveloperName | `SE_Demo_MC_Connect` |
-| Wizard Connection Name | `SE Demo Autopilot MC` |
-| MC Account/MID | `523019897` |
-| MC Account User | Phil Kopp |
-| Named Credential ID | `0XAg7000000OUplGAG` |
-| Named Credential Name | `SfMcDataCloud` |
-| External Credential ID | `0ptg7000000GTm1AAG` |
-| Auth Provider ID | `0SOg7000000ZqRxGAK` |
-| Auth Provider DeveloperName | `MC_Data_Cloud` |
-| Default Data Space ID | `0vhg70000002SZhAAM` |
-| SDO Instance URL | `https://storm-e3b3a339aa547e.my.salesforce.com` |
-| SDO Username | `storm.e3b3a339aa547e@salesforce.com` |
-| SF CLI Alias | `phil_master_sdo` |
+Per-org connection IDs, credentials, and instance URLs live in `org-state/<alias>.md`. This reference is org-agnostic.
+
+How to discover your org's values:
+- MC Connection ID: `<connectionId>` (prefix: 9cg) — discover via: `sf data query --query "SELECT Id FROM MktDataConnection WHERE DataConnectorType = 'SalesforceMarketingCloud'" -o <org>`
+- Default Data Space ID: `<dataSpaceId>` (prefix: 0vh) — discover via: `sf api request rest "/services/data/v67.0/ssot/data-spaces" -o <org>`
+- MC Account/MID: `<MID>` — discover in MC Setup > Account Settings
 
 ---
 
@@ -360,20 +350,20 @@ These were deployed to support the connection but may not be strictly required i
 
 ```bash
 # Check MC connection status
-sf data query --query "SELECT Id, MasterLabel, ConnectionState, IsSentosEnabled FROM MktDataConnection WHERE DataConnectorType = 'SalesforceMarketingCloud'" --target-org phil_master_sdo
+sf data query --query "SELECT Id, MasterLabel, ConnectionState, IsSentosEnabled FROM MktDataConnection WHERE DataConnectorType = 'SalesforceMarketingCloud'" --target-org <org>
 
 # List all Data Cloud connections
-sf data query --query "SELECT Id, MasterLabel, ConnectionState, DataConnectorType FROM MktDataConnection" --target-org phil_master_sdo
+sf data query --query "SELECT Id, MasterLabel, ConnectionState, DataConnectorType FROM MktDataConnection" --target-org <org>
 
 # Check activation targets
-sf data query --query "SELECT Id, MasterLabel, ConnectionType, TargetType, TargetStatus FROM ActivationTarget" --target-org phil_master_sdo
+sf data query --query "SELECT Id, MasterLabel, ConnectionType, TargetType, TargetStatus FROM ActivationTarget" --target-org <org>
 
 # Query segments via SSOT API
-sf api request rest "/services/data/v67.0/ssot/segments" --target-org phil_master_sdo
+sf api request rest "/services/data/v67.0/ssot/segments" --target-org <org>
 
 # Query data spaces
-sf api request rest "/services/data/v67.0/ssot/data-spaces" --target-org phil_master_sdo
+sf api request rest "/services/data/v67.0/ssot/data-spaces" --target-org <org>
 
 # Check audit trail for connection changes
-sf data query --query "SELECT Action, Display, CreatedDate FROM SetupAuditTrail WHERE CreatedDate = TODAY ORDER BY CreatedDate DESC LIMIT 20" --target-org phil_master_sdo
+sf data query --query "SELECT Action, Display, CreatedDate FROM SetupAuditTrail WHERE CreatedDate = TODAY ORDER BY CreatedDate DESC LIMIT 20" --target-org <org>
 ```

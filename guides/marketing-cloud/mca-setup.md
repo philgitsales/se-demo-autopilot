@@ -20,36 +20,41 @@ sets, and the Lightning UI. It's the "next gen" marketing platform built on Data
 
 **Source of Truth**: Internal Slack Canvas — "Spring '26 Marketing Cloud Advanced Setup Guide" (F07QUSDQ79T)
 
+> **This is org-agnostic procedure.** Whether a given org has completed these steps — and its
+> concrete IDs/counts/dates — lives in `org-state/<alias>.md`, never here. Re-derive state with
+> each step's VERIFY block against the org you're actually pointed at.
+
 ---
 
-## Current Org Status (phil_master_sdo)
+## Sequencing: do MCA BEFORE MCE+ (colleague-confirmed)
 
-| Component | Status | Details |
-|-----------|--------|---------|
-| Data Cloud provisioned | ✅ DONE | 2,126 Individuals, 902 Accounts |
-| CRM Connector | ✅ DONE | `SalesforceDotCom_Home` active with synced data |
-| ContactPointEmail data | ✅ DONE | 2,126 records (required for IR) |
-| Data Cloud perm sets | ✅ ASSIGNED | GenieAdmin, CDPAdmin, Data Cloud User |
-| Marketing perm sets | ✅ ASSIGNED | MarketingCloudAdmin + MarketingCloudManager + 3 legacy perms |
-| MCA Licenses | ✅ GRANTED | 22 licenses added 2026-06-29 |
-| Agentforce | ✅ RUNNING | 8 agents including Default |
-| Marketing App | ✅ EXISTS | `standard__Marketing` |
-| MessagingTemplates | ✅ 10 EXIST | Pre-loaded SDO templates |
-| **Data Kits** | ✅ DEPLOYED | All kits deployed, completed 2026-06-30 ~08:05 AM |
-| **Identity Resolution** | ✅ CONFIGURED | Individual "Main" (2,126 profiles) + Account "AccountMain" (902 profiles). Both selected in Basic Settings. Page shows "Not Started" badge but both unified objects are mapped. |
-| **Data Graph** | ❌ NOT CREATED | No DataGraph records |
-| **Consent/Subscriptions** | ❌ NOT CONFIGURED | 0 CommSubscription, 0 DataUsePurpose |
-| **Scoring Rules** | ❌ NOT PUBLISHED | No unified profiles to score |
-| **Einstein Segment Creation** | ❓ UNKNOWN | Cannot verify via API |
-| **Send Time Optimization** | ❓ UNKNOWN | Cannot verify via API |
+The correct global order is **Data Cloud → MCA (to completion + verification) → MCE+**. MCA
+establishes the **canonical** Identity Resolution ruleset and Data Graph; MCE+ then integrates
+*into* those rather than standing up parallel identity objects. If you set up MCE+ first, you get
+identity-model fragmentation (two unified-individual DMOs, two rulesets). See
+`guides/marketing-cloud/mce-plus-setup.md` and `guides/MASTER-SETUP.md`.
+
+---
+
+## Heads-up: a Q-Brix'd SDO pre-provisions most of MCA
+
+On an SDO provisioned from a recent Q-Brix Demo Boost image, much of this guide is **already
+done for you** — licenses granted, MCA/Data Cloud permission sets assigned, Marketing App present,
+data kits deployed, Marketing Cloud enabled on a data space. On such an org this guide becomes a
+**verification checklist** (run each step's VERIFY block; skip the action if it already passes)
+rather than a from-scratch build. On a bare (non-Q-Brix) org, execute every step. Either way,
+record what you find in `org-state/<alias>.md`.
+
+The per-component status for the current org is a table in `org-state/<alias>.md` — this guide
+does not track it.
 
 ---
 
 ## Setup Steps (in order)
 
-### Step 1: Request MCA Licenses (Slack Workflow — manual) ✅ COMPLETE
+### Step 1: Request MCA Licenses (Slack Workflow — manual)
 
-**Status**: Done on 2026-06-29. Fulfilled by Ashutosh Pattnaik.
+> **Q-Brix note:** a Q-Brix'd SDO usually already has MCA licenses — verify (below) before requesting. This step is for bare orgs.
 
 **Why manual**: Standard SDOs do NOT come with Marketing Cloud Advanced licenses.
 You must request them via a Slack workflow. The agent can draft the message, but the
@@ -78,8 +83,7 @@ that would be greatly appreciated as well.
 ```
 
 ### Turnaround time:
-- Typical: 1-3 business days
-- Our experience: Submitted Thursday evening (June 26), fulfilled Sunday morning (June 29)
+- Typical: 1-3 business days (a weekend-spanning request has been fulfilled in ~2-3 days)
 
 ### Pitfalls:
 - **Must use the workflow button** — you can't just type a message in the channel
@@ -87,7 +91,7 @@ that would be greatly appreciated as well.
 - **Agent CAN draft the message** — copy/paste the text into the workflow form
 - After completion, add a check reaction to the original post to mark it as done
 
-### Licenses granted to our org:
+### Licenses to request (the full MCA bundle):
 
 | Category | License Keys |
 |----------|-------------|
@@ -99,9 +103,9 @@ that would be greatly appreciated as well.
 
 ---
 
-### Step 2: Assign Marketing Cloud Admin Permission Set (API — programmatic) ✅ COMPLETE
+### Step 2: Assign Marketing Cloud Admin Permission Set (API — programmatic)
 
-**Status**: DONE on 2026-06-29. Both MarketingCloudAdmin and MarketingCloudManager assigned.
+> **Q-Brix note:** usually pre-assigned. Run the VERIFY query first; assign only if missing.
 
 **Why it matters**: MCA UI features won't appear without this. The internal guide lists this as Step 1.
 
@@ -109,18 +113,20 @@ that would be greatly appreciated as well.
 
 ```bash
 # Assign MarketingCloudAdmin
-sf org assign permset --name MarketingCloudAdmin -o phil_master_sdo --json
+sf org assign permset --name MarketingCloudAdmin -o <org> --json
 
 # Assign MarketingCloudManager
-sf org assign permset --name MarketingCloudManager -o phil_master_sdo --json
+sf org assign permset --name MarketingCloudManager -o <org> --json
 ```
 
 ### Verify:
 ```bash
-sf data query -q "SELECT PermissionSet.Name, PermissionSet.Label FROM PermissionSetAssignment WHERE Assignee.Username = 'storm.e3b3a339aa547e@salesforce.com' AND PermissionSet.Label LIKE '%Marketing Cloud%'" -o phil_master_sdo --json 2>/dev/null
+# Use your org's admin username (from `sf org display -o <org>` or org-state/<alias>.md)
+sf data query -q "SELECT PermissionSet.Name, PermissionSet.Label FROM PermissionSetAssignment WHERE Assignee.Username = '<username>' AND PermissionSet.Label LIKE '%Marketing Cloud%'" -o <org> --json 2>/dev/null
+# Shape of success: MarketingCloudAdmin (and ideally MarketingCloudManager) present.
 ```
 
-### Agent Execution Notes (2026-06-30):
+### Agent Execution Notes:
 - **Method**: Fully programmatic via SF CLI (`sf org assign permset`)
 - **No browser needed**: Direct CLI command, returns JSON confirmation
 - **Time**: < 5 seconds per assignment
@@ -134,7 +140,7 @@ sf data query -q "SELECT PermissionSet.Name, PermissionSet.Label FROM Permission
 
 ### Step 3: Enable Marketing Cloud on Basic Settings Page (UI — mixed)
 
-**Status**: ✅ DONE on 2026-06-30. Data space confirmed, Marketing Cloud enabled.
+> **Q-Brix note:** usually already enabled on a data space. Confirm on the Basic Settings page before acting.
 
 **Why UI**: The "Enable Marketing Cloud" button and data space selection have no API equivalent. However, you can navigate directly once logged in.
 
@@ -167,10 +173,10 @@ then navigate: Marketing Cloud → Assisted Setup → Basic Settings
 - ❌ Data space selection — no API, but agent can do it via browser automation
 - ❌ "Enable Marketing Cloud" button — no API, but agent can do it via browser automation
 
-### Agent Execution Notes (2026-06-30):
-- **Method**: Browser automation via MCP browser tools (no human clicks needed)
+### Agent Execution Notes:
+- **Method**: Browser automation via MCP browser tools (no human clicks needed). See `reference/browser-automation-tips.md`.
 - **Exact agent workflow**:
-  1. `sf org open -o phil_master_sdo --url-only` → get front-door OTP URL
+  1. `sf org open -o <org> --url-only` → get front-door OTP URL
   2. `browser_navigate` to front-door URL (authenticates browser session)
   3. `browser_navigate` to `https://<INSTANCE>.my.salesforce.com/lightning/setup/SetupOneHome/home`
   4. `browser_a11y_tree` with query "Marketing Cloud" → find the treeitem node
@@ -197,7 +203,7 @@ then navigate: Marketing Cloud → Assisted Setup → Basic Settings
 
 ### Step 4: Install Data Kits & Deploy Data Streams (UI — manual, ONE CLICK)
 
-**Status**: ✅ COMPLETE. Triggered 2026-06-30 07:10 AM, all kits deployed by 08:05 AM (~55 min total).
+> **Q-Brix note:** data kits are usually pre-deployed. Run the verify block below; skip the click if the streams already exist. Deployment takes ~30-55 min from scratch.
 
 **Why manual**: The Data Kit installation is a one-click operation on the Basic Settings page. No public API exists to trigger it. The internal guide confirms this is UI-only.
 
@@ -228,17 +234,17 @@ then navigate: Marketing Cloud → Assisted Setup → Basic Settings
 ### How to verify:
 ```bash
 # Check for new data streams
-sf data360 data-stream list -o phil_master_sdo 2>/dev/null | grep -i "marketing\|consent\|messaging\|channel\|flow"
+sf data360 data-stream list -o <org> 2>/dev/null | grep -i "marketing\|consent\|messaging\|channel\|flow"
 
 # Check DataKitDeploymentLog
-sf data query -q "SELECT Id, CreatedDate FROM DataKitDeploymentLog ORDER BY CreatedDate DESC LIMIT 5" -o phil_master_sdo --json 2>/dev/null
+sf data query -q "SELECT Id, CreatedDate FROM DataKitDeploymentLog ORDER BY CreatedDate DESC LIMIT 5" -o <org> --json 2>/dev/null
 
 # Check installed packages
-sf api request rest "/services/data/v64.0/tooling/query?q=SELECT+Id,SubscriberPackageName+FROM+InstalledSubscriberPackage+ORDER+BY+SubscriberPackageName" -o phil_master_sdo 2>/dev/null
+sf api request rest "/services/data/v64.0/tooling/query?q=SELECT+Id,SubscriberPackageName+FROM+InstalledSubscriberPackage+ORDER+BY+SubscriberPackageName" -o <org> 2>/dev/null
 ```
 
-### Agent Execution Notes (2026-06-30):
-- **Method**: Browser automation via MCP browser tools (no human clicks needed)
+### Agent Execution Notes:
+- **Method**: Browser automation via MCP browser tools (no human clicks needed). See `reference/browser-automation-tips.md`.
 - **Exact agent workflow**:
   1. Already on Basic Settings page from Step 3 (same browser session)
   2. `browser_a11y_tree` with query "Deploy Data|Update" → find the "Update" button
@@ -259,9 +265,18 @@ sf api request rest "/services/data/v64.0/tooling/query?q=SELECT+Id,SubscriberPa
 
 ---
 
-### Step 5: Create Identity Resolution Rulesets (API — programmatic) ✅ COMPLETE
+### Step 5: Create Identity Resolution Rulesets (API — programmatic)
 
-**Status**: ✅ DONE on 2026-06-30. Individual "Main" (pre-existing, 2,126 profiles) + Account "AccountMain" (new, 902 profiles). Both selected in Basic Settings dropdowns.
+> **This is the CANONICAL identity model.** The Individual ruleset you establish here (and its
+> unified DMO, typically `UnifiedIndividual__dlm`) is what MCE+ must integrate *into* later — do
+> NOT let MCE+ stand up a parallel ruleset. See the sequencing note at the top of this guide.
+>
+> **Q-Brix note:** an Individual ruleset from Data Cloud setup often already exists — reuse it
+> rather than creating a second one. You typically only need to add the **Account** ruleset here.
+
+> **VERIFY (shape of success):** both a PUBLISHED Individual ruleset and a PUBLISHED Account
+> ruleset exist, each producing a unified DMO with `COUNT(*) > 0`. The concrete ruleset IDs,
+> unified DMO names, and profile counts for the current org live in `org-state/<alias>.md`.
 
 **Why programmatic**: The SSOT REST API (`/ssot/identity-resolutions` POST) handles creation. The Basic Settings page auto-detects the unified objects in its dropdowns. Browser automation confirms the selection.
 
@@ -271,7 +286,7 @@ sf api request rest "/services/data/v64.0/tooling/query?q=SELECT+Id,SubscriberPa
 
 ### Create Individual Ruleset:
 ```bash
-sf data360 identity-resolution create -o phil_master_sdo -f ir-individual-ruleset.json 2>/dev/null
+sf data360 identity-resolution create -o <org> -f ir-individual-ruleset.json 2>/dev/null
 ```
 
 ### Individual ruleset definition (Fuzzy Name + Normalized Email):
@@ -310,17 +325,17 @@ sf data360 identity-resolution create -o phil_master_sdo -f ir-individual-rulese
 
 ### Run the ruleset:
 ```bash
-sf data360 identity-resolution run -o phil_master_sdo --name MCAI 2>/dev/null
+sf data360 identity-resolution run -o <org> --name MCAI 2>/dev/null
 ```
 
 ### Verify Unified Individual exists:
 ```bash
-sf data360 query sql -o phil_master_sdo --sql 'SELECT COUNT(*) FROM "UnifiedssotIndividualMCAI__dlm"' 2>/dev/null
+sf data360 query sql -o <org> --sql 'SELECT COUNT(*) FROM "UnifiedssotIndividualMCAI__dlm"' 2>/dev/null
 ```
 
 ### Create Account Ruleset (what we ACTUALLY used):
 ```bash
-sf api request rest "/services/data/v66.0/ssot/identity-resolutions" -o phil_master_sdo --method POST --body '{
+sf api request rest "/services/data/v66.0/ssot/identity-resolutions" -o <org> --method POST --body '{
   "label": "AccountMain",
   "rulesetId": "Acct",
   "description": "Account identity resolution for MCA",
@@ -355,13 +370,13 @@ sf api request rest "/services/data/v66.0/ssot/identity-resolutions" -o phil_mas
 2. Find "Unified Account Object" combobox → click it
 3. Select `UnifiedssotAccountAcct__dlm` from the dropdown
 
-### Agent Execution Notes (2026-06-30):
-- **Key discovery**: We did NOT need to create a new "MCAI" Individual ruleset! Our existing "Main" ruleset (created during Data Cloud setup) already produced `UnifiedIndividual__dlm` with 2,126 unified profiles.
-- **Account IR**: Created via SSOT REST API with `matchMethodType: "exact"` on account name. Published in ~15 seconds, first run completed in ~30 seconds (902 unified profiles).
-- The Basic Settings page auto-detected both unified objects in its dropdowns.
-- Both dropdowns confirmed selected via browser automation.
-- **Page status badge**: Shows "Not Started" even after both are selected — this appears to be a cosmetic issue or an async process that resolves on its own.
-- **Method**: Hybrid — Account IR creation via API (programmatic), dropdown selection via browser automation
+### Agent Execution Notes:
+- **Key discovery**: you usually do NOT need to create a new "MCAI" Individual ruleset — an Individual ruleset created during Data Cloud setup already produces a `UnifiedIndividual__dlm` with unified profiles. Reuse it; create only the Account ruleset here.
+- **Account IR**: create via SSOT REST API with `matchMethodType: "exact"` on account name. Publishes in ~15 seconds; first run typically completes in ~30 seconds.
+- The Basic Settings page auto-detects both unified objects in its dropdowns.
+- Confirm both dropdowns are selected via browser automation.
+- **Page status badge**: may show "Not Started" even after both are selected — this appears to be a cosmetic issue or an async process that resolves on its own.
+- **Method**: Hybrid — Account IR creation via API (programmatic), dropdown selection via browser automation.
 
 ### Pitfalls:
 - **rulesetId max 4 characters** — API rejects anything longer
@@ -375,13 +390,20 @@ sf api request rest "/services/data/v66.0/ssot/identity-resolutions" -o phil_mas
 
 ### Step 6: Create Data Graph (UI — browser automation required)
 
-**Status**: ❌ BLOCKED — API has server-side bug (NPE). Must use browser automation.
+> **This is the CANONICAL Data Graph** for MCA personalization. MCE+ should reuse it rather than
+> creating its own (see sequencing note at the top). Its concrete name/ID/status for the current
+> org lives in `org-state/<alias>.md`.
+
+> **Known Issue — API is broken for batch graphs.** The SSOT `/ssot/data-graphs` POST endpoint
+> returns a server-side NPE for `type: 1` (batch) graphs, so both the CLI and REST paths fail.
+> **Create via the UI** (browser automation). The reverse-engineered API schema below is kept for
+> reference only — do not re-attempt programmatic creation until the NPE is fixed upstream.
 
 **Prerequisite**: Step 5 complete (Unified Individual exists)
 
 **Why browser automation**: The SSOT Data Graph API (`POST /ssot/data-graphs`) has a confirmed server-side null pointer exception bug for `type: 1` (batch) graphs. The CLI `sf data360 data-graph create` passes through to this broken API. The only working path is UI creation.
 
-### API Findings (DO NOT RE-ATTEMPT — confirmed broken 2026-06-30):
+### API Findings (DO NOT RE-ATTEMPT — confirmed broken):
 
 The correct field names for the API were reverse-engineered by probing:
 ```json
@@ -422,18 +444,18 @@ The correct field names for the API were reverse-engineered by probing:
 
 **Direct URL** (log in first, then navigate):
 ```
-Login:   sf org open -o phil_master_sdo --url-only
+Login:   sf org open -o <org> --url-only
          (paste the OTP URL into browser to authenticate)
 
-Page:    https://storm-e3b3a339aa547e.my.salesforce.com/lightning/o/DataGraph/home
+Page:    https://<instance>.my.salesforce.com/lightning/o/DataGraph/home
 ```
 
 **Alternative navigation** (if direct URL doesn't work):
-1. Navigate to Data Cloud app: `https://storm-e3b3a339aa547e.lightning.force.com/lightning/app/standard__LightningDataCloudManagement`
+1. Navigate to Data Cloud app: `https://<instance>.lightning.force.com/lightning/app/standard__LightningDataCloudManagement`
 2. Click "Show more navigation items" in the top nav bar
 3. Click "Data Graphs" from the expanded menu
 
-**Wizard Steps (confirmed 2026-06-30)**:
+**Wizard Steps**:
 1. Click **"New"** button on the Data Graphs list view
 2. Select **"Start from Scratch"** (not "Use a Data Kit") → click **Next**
 3. Select **"Standard Data Graph"** (NOT Real-Time) → click **Next**
@@ -507,18 +529,18 @@ Click each object in the left tree to load its fields in the right panel, then s
 
 > **DO NOT** click just "Save Draft" — that saves without building. The graph must be in "Built" status for Step 7 to work.
 
-### UI Builder Notes (2026-06-30 session):
+### UI Builder Notes:
 - The builder page has: "Edit Properties", "Preview", "Save Draft", "Save and Build" buttons
 - Left panel shows object tree with "Add" button for related objects
 - Right panel shows "Fields" tab and "Filters" tab for the selected object
 - Counter at top: "X/25 objects selected" and "Y/200 non-key fields selected"
 - Primary Key (Unified Individual Id) is auto-selected (1/18 shown in field counter)
-- **KNOWN ISSUE**: The "Add" button click does NOT produce a visible popup in the accessibility tree (tested 2026-06-30). This blocks browser automation. The interaction works visually but the custom Lightning Web Component doesn't expose the resulting UI to assistive technology properly.
+- **KNOWN ISSUE**: The "Add" button click does NOT produce a visible popup in the accessibility tree. This blocks browser automation. The interaction works visually but the custom Lightning Web Component doesn't expose the resulting UI to assistive technology properly.
 - **Workaround that works for others** (per Slack #d360-data-graphs): Navigate through the relationship path by clicking "+" icons that appear on each object in the tree to traverse to its child relationships
 
 ### Then enable in Basic Settings (Step 7 — do AFTER graph shows "Built" status):
 
-**URL**: `https://storm-e3b3a339aa547e.my.salesforce.com/lightning/setup/MCNextSetup/home`
+**URL**: `https://<instance>.my.salesforce.com/lightning/setup/MCNextSetup/home`
 (Setup → Marketing Cloud → Basic Settings, then scroll to "Reporting and Optimization" section)
 
 1. Find "Reporting and Optimization" → "Customer Engagement" section
@@ -530,7 +552,7 @@ Click each object in the left tree to load its fields in the right panel, then s
 
 ### Verify:
 ```bash
-sf data360 data-graph metadata -o phil_master_sdo 2>/dev/null
+sf data360 data-graph metadata -o <org> 2>/dev/null
 # Should show the graph name and status
 ```
 
@@ -549,8 +571,6 @@ sf data360 data-graph metadata -o phil_master_sdo 2>/dev/null
 
 ### Step 7: Publish Scoring Rules (UI — manual)
 
-**Status**: NOT DONE
-
 **Why manual**: No known API for publishing scoring rules. Quick UI toggle.
 
 ### What to do:
@@ -567,9 +587,10 @@ sf data360 data-graph metadata -o phil_master_sdo 2>/dev/null
 
 ### Step 8: Install Marketing Performance (UI — manual)
 
-**Status**: NOT DONE
-
 **Why manual**: One-click install button, no API equivalent.
+
+> ⚠️ The Install button may consume org credits / have billing impact. Do NOT re-click it if
+> Marketing Performance is already installed — verify first via the Marketing Features page.
 
 ### What to do:
 1. Setup → Marketing Cloud → Marketing Features → Marketing Performance
@@ -587,7 +608,8 @@ sf data360 data-graph metadata -o phil_master_sdo 2>/dev/null
 
 ### Step 9: Enable Einstein Features (UI — manual)
 
-**Status**: PARTIALLY DONE (Agentforce exists, but MCA-specific features need enabling)
+> On a Q-Brix'd SDO, Agentforce/Einstein may already be partly enabled — verify each toggle
+> before flipping it.
 
 ### 9a: Enable Einstein Generative AI
 1. Setup → Einstein Setup
@@ -616,31 +638,32 @@ sf data360 data-graph metadata -o phil_master_sdo 2>/dev/null
 
 ### Step 10: Create Consent Framework (API — programmatic)
 
-**Status**: NOT DONE (0 CommSubscriptions, 0 DataUsePurpose)
+> **VERIFY first:** `SELECT COUNT() FROM CommSubscription` and `FROM DataUsePurpose`. Create the
+> records below only for what's missing.
 
 **Why programmatic**: All consent objects are fully createable via sObject API.
 
 ### Create Communication Subscriptions:
 ```bash
 # Newsletter subscription
-sf api request rest "/services/data/v64.0/sobjects/CommSubscription" -o phil_master_sdo --method POST --body '{
+sf api request rest "/services/data/v64.0/sobjects/CommSubscription" -o <org> --method POST --body '{
   "Name": "Newsletter"
 }'
 
 # Product Updates subscription
-sf api request rest "/services/data/v64.0/sobjects/CommSubscription" -o phil_master_sdo --method POST --body '{
+sf api request rest "/services/data/v64.0/sobjects/CommSubscription" -o <org> --method POST --body '{
   "Name": "Product Updates"
 }'
 
 # Promotions subscription
-sf api request rest "/services/data/v64.0/sobjects/CommSubscription" -o phil_master_sdo --method POST --body '{
+sf api request rest "/services/data/v64.0/sobjects/CommSubscription" -o <org> --method POST --body '{
   "Name": "Promotions and Offers"
 }'
 ```
 
 ### Create Data Use Purposes:
 ```bash
-sf api request rest "/services/data/v64.0/sobjects/DataUsePurpose" -o phil_master_sdo --method POST --body '{
+sf api request rest "/services/data/v64.0/sobjects/DataUsePurpose" -o <org> --method POST --body '{
   "Name": "Email Marketing",
   "Description": "Permission to send marketing emails",
   "CanDataSubjectOptOut": true,
@@ -651,7 +674,7 @@ sf api request rest "/services/data/v64.0/sobjects/DataUsePurpose" -o phil_maste
 ### Create Communication Subscription Channels:
 ```bash
 # Email channel for Newsletter
-sf api request rest "/services/data/v64.0/sobjects/CommSubscriptionChannel" -o phil_master_sdo --method POST --body '{
+sf api request rest "/services/data/v64.0/sobjects/CommSubscriptionChannel" -o <org> --method POST --body '{
   "Name": "Newsletter - Email",
   "CommunicationType": "Email",
   "CommSubscriptionId": "<SUBSCRIPTION_ID>"
@@ -660,15 +683,13 @@ sf api request rest "/services/data/v64.0/sobjects/CommSubscriptionChannel" -o p
 
 ### Verify:
 ```bash
-sf data query -q "SELECT Id, Name FROM CommSubscription" -o phil_master_sdo --json 2>/dev/null
-sf data query -q "SELECT Id, Name, IsActive FROM DataUsePurpose" -o phil_master_sdo --json 2>/dev/null
+sf data query -q "SELECT Id, Name FROM CommSubscription" -o <org> --json 2>/dev/null
+sf data query -q "SELECT Id, Name, IsActive FROM DataUsePurpose" -o <org> --json 2>/dev/null
 ```
 
 ---
 
 ### Step 11: Create Marketing Flows (API — programmatic)
-
-**Status**: NOT DONE
 
 **Why programmatic**: The `automation-flow-generate` skill has a full 3-step MCP pipeline for generating Flow metadata XML.
 
@@ -688,8 +709,6 @@ sf data query -q "SELECT Id, Name, IsActive FROM DataUsePurpose" -o phil_master_
 
 ### Step 12: Create Agentforce Marketing Campaign Agent (API — programmatic)
 
-**Status**: NOT DONE (no Marketing/Campaign agents exist)
-
 **Why programmatic**: The `agentforce-generate` skill supports full Agent Script lifecycle.
 
 **Skill**: `agentforce-generate`
@@ -705,29 +724,32 @@ sf data query -q "SELECT Id, Name, IsActive FROM DataUsePurpose" -o phil_master_
 
 ---
 
-## Key IDs (phil_master_sdo org)
+## Key IDs — where they live and how to discover them
 
+The concrete IDs for the org you're working in (org ID, username, DataSpaceId, MCA perm-set
+IDs, ruleset IDs, Data Graph ID) belong in `org-state/<alias>.md`, not here. Discover them:
+
+```bash
+# Org ID + username + instance
+sf org display -o <org> --json
+
+# Data space ID
+sf data query -q "SELECT Id, DeveloperName FROM DataSpace WHERE DeveloperName = 'default'" -o <org> --json
+
+# MCA permission-set IDs
+sf data query -q "SELECT Id, Name FROM PermissionSet WHERE Name IN ('MarketingCloudAdmin','MarketingCloudManager','MCETAgentActionsPermSet')" -o <org> --json
 ```
-Org ID:                       00Dg7000006SuqDEAS
-Org Alias:                    phil_master_sdo
-Username:                     storm.e3b3a339aa547e@salesforce.com
-DataSpaceId:                  0vhg70000002SZhAAM
 
-Permission Sets (MCA):
-  MarketingCloudAdmin:        0PSg7000003mSxiGAE
-  MarketingCloudManager:      0PSg7000003mSxjGAE
-  MCETAgentActionsPermSet:    0PSg7000003mT8SGAU
+Record the results in `org-state/<alias>.md`. Re-derive per org — never inherit another org's IDs.
 
-Slack:
-  License Request Channel:    #q-branch-xdo-license-extension-requests (C0477BVNSB1)
-  License Request Thread TS:  1782523917.412899
-  License Granted Date:       2026-06-29
+### Org-agnostic references (same for everyone)
 
-Internal References:
-  MCA Setup Guide Canvas:     F07QUSDQ79T
-  Help Channel:               #help-sell-mc-next (C06HPPANTRQ)
-  CSG Help:                   #help-csg-marketingcloud-next (C06HPDKP6Q7)
-```
+| Reference | Value |
+|-----------|-------|
+| License request channel | `#q-branch-xdo-license-extension-requests` (`C0477BVNSB1`) |
+| MCA Setup Guide Canvas | `F07QUSDQ79T` |
+| Help — MC Next | `#help-sell-mc-next` (`C06HPPANTRQ`) |
+| Help — CSG Marketing Cloud | `#help-csg-marketingcloud-next` (`C06HPDKP6Q7`) |
 
 ---
 
@@ -747,9 +769,10 @@ Internal References:
 
 ## Execution Summary
 
-### How the Agent Accomplished Each Step (2026-06-30)
+### How an agent accomplishes each step
 
-The agent completed Steps 1-4 with ZERO human UI interaction. Here's exactly how:
+Steps 1-6 can be done with essentially zero human UI interaction (Step 1's Slack form is the one
+exception). Here's exactly how:
 
 #### Step 1: License Request — HUMAN REQUIRED (Slack workflow)
 - **Method**: Human submitted via Slack workflow button in `#q-branch-xdo-license-extension-requests`
@@ -757,7 +780,7 @@ The agent completed Steps 1-4 with ZERO human UI interaction. Here's exactly how
 - **Agent assist**: Agent drafted the request text, human copy-pasted into the form
 
 #### Step 2: Permission Sets — FULLY PROGRAMMATIC (SF CLI)
-- **Method**: `sf org assign permset --name MarketingCloudAdmin -o phil_master_sdo --json`
+- **Method**: `sf org assign permset --name MarketingCloudAdmin -o <org> --json`
 - **Time**: < 5 seconds per assignment
 - **Key finding**: After assigning, the "Marketing Cloud" section does NOT immediately appear in Setup sidebar. You must start a fresh session (use `sf org open --url-only` to get a front-door URL)
 
@@ -765,7 +788,7 @@ The agent completed Steps 1-4 with ZERO human UI interaction. Here's exactly how
 - **Method**: Browser control (MCP browser tools)
 - **Why not CLI**: No API/metadata type exists for "Enable Marketing Cloud" or data space selection
 - **Exact sequence**:
-  1. Get front-door login URL: `sf org open -o phil_master_sdo --url-only` → navigate browser to that URL
+  1. Get front-door login URL: `sf org open -o <org> --url-only` → navigate browser to that URL
   2. Navigate to Setup home: `https://<INSTANCE>.my.salesforce.com/lightning/setup/SetupOneHome/home`
   3. In the left sidebar tree, click **Marketing Cloud** → **Assisted Setup** → **Basic Settings**
   4. On the page, click the "Data Space" dropdown → select "default" → click "Confirm" → confirm modal
@@ -788,16 +811,16 @@ The agent completed Steps 1-4 with ZERO human UI interaction. Here's exactly how
 
 #### Step 5: Identity Resolution — FULLY PROGRAMMATIC (SF CLI + browser for Basic Settings)
 - **Method**: `sf api request rest "/services/data/v66.0/ssot/identity-resolutions" --method POST`
-- **Status**: ✅ COMPLETE — Individual "Main" (2,126 profiles, SUCCESS) + Account "AccountMain" (902 profiles, SUCCESS)
-- **Key finding**: Individual IR ruleset "Main" was already created during Data Cloud setup — it was auto-detected by the Basic Settings page
+- **Shape of success**: a PUBLISHED Individual ruleset + a PUBLISHED Account ruleset, each with unified profiles > 0 (counts in `org-state/<alias>.md`)
+- **Key finding**: the Individual IR ruleset is usually already created during Data Cloud setup — it gets auto-detected by the Basic Settings page
 - **Key finding**: Account IR requires `rulesetId` max 4 chars (e.g., "Acct") and `matchMethodType: "exact"` (NOT `exactnormalized` for account name fields)
 - **Browser step**: After IR runs successfully, navigate to Basic Settings → Configure Identity Resolution Rulesets section → select both unified objects from dropdowns
 
-#### Step 6: Data Graph — BLOCKED (API broken, needs browser automation)
+#### Step 6: Data Graph — API broken, needs browser automation
 - **Method attempted**: `sf data360 data-graph create` CLI + direct SSOT REST API
-- **Status**: ❌ BLOCKED — Server-side NPE bug in `/ssot/data-graphs` POST endpoint
-- **Fallback**: Must use browser automation to create via UI (Data Cloud app → Data Graphs → New)
-- **Key finding**: The correct API field names were reverse-engineered (see Step 6 section above) but the server crashes with `INTERNAL_ERROR: null` regardless of payload for type 1 graphs
+- **Known Issue**: server-side NPE bug in `/ssot/data-graphs` POST endpoint for type 1 (batch) graphs
+- **Fallback**: use browser automation to create via UI (Data Cloud app → Data Graphs → New)
+- **Key finding**: the correct API field names were reverse-engineered (see Step 6 section above) but the server crashes with `INTERNAL_ERROR: null` regardless of payload for type 1 graphs
 
 ---
 
@@ -899,7 +922,7 @@ If you navigate directly to a Setup URL slug and get "Page not found":
 #### 9. Instance domain format
 - Setup pages: `https://<INSTANCE>.lightning.force.com/lightning/setup/<SLUG>/home`
 - App pages: `https://<INSTANCE>.lightning.force.com/lightning/o/<OBJECT>/home`  
-- This org's instance: `storm-e3b3a339aa547e`
+- This org's instance: `<instance>`
 - NEVER navigate to `.my.salesforce.com` URLs after login — they redirect and may fail
 
 ---
@@ -945,39 +968,43 @@ If you navigate directly to a Setup URL slug and get "Page not found":
 
 ## Quick Reference: Agent Execution Playbook
 
+> Order of operations. On a Q-Brix'd org, VERIFY each item first and skip what already passes;
+> on a bare org, execute each. Record results in `org-state/<alias>.md` — the boxes below are the
+> *procedure*, not a status tracker.
+
 ```
 FULL MCA SETUP — AGENT DOES EVERYTHING (except Step 1):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 PREREQUISITES:
-  ✅ Human submitted license request via Slack (Step 1)
-  ✅ MCP browser tools available (mcp__plugin_browser_browser__*)
-  ✅ SF CLI authenticated to target org
+  • Human submitted license request via Slack (Step 1)
+  • MCP browser tools available (mcp__plugin_browser_browser__*)
+  • SF CLI authenticated to target org
 
 PHASE 1 — PROGRAMMATIC (SF CLI, no browser needed):
-  ✅ sf org assign permset --name MarketingCloudAdmin -o <alias> --json
-  ✅ sf org assign permset --name MarketingCloudManager -o <alias> --json
+  • sf org assign permset --name MarketingCloudAdmin -o <org> --json
+  • sf org assign permset --name MarketingCloudManager -o <org> --json
 
 PHASE 2 — BROWSER AUTOMATION (agent uses MCP browser tools):
-  ✅ Get front-door URL: sf org open -o <alias> --url-only
-  ✅ Navigate browser to front-door URL (authenticates session)
-  ✅ Go to Setup → Marketing Cloud → Assisted Setup → Basic Settings
-  ✅ Select Data Space from dropdown → "default" → Confirm modal
-  ✅ Click "Enable Marketing Cloud" → wait for 3 sub-tasks
-  ✅ Click "Update" for Data Kits → confirm modal → wait 20-30 min
-  □ Publish Scoring Rules (Step 7 — after data kits)
-  □ Install Marketing Performance (Step 8 — after data kits)
-  □ Enable Einstein Segment Creation (Step 9c)
-  □ Enable Send Time Optimization (Step 9d)
-  □ Link Data Graph in personalization dropdown (Step 6 final)
+  • Get front-door URL: sf org open -o <org> --url-only
+  • Navigate browser to front-door URL (authenticates session)
+  • Go to Setup → Marketing Cloud → Assisted Setup → Basic Settings
+  • Select Data Space from dropdown → "default" → Confirm modal
+  • Click "Enable Marketing Cloud" → wait for 3 sub-tasks
+  • Click "Update" for Data Kits → confirm modal → wait 20-30 min
+  • Publish Scoring Rules (Step 7 — after data kits)
+  • Install Marketing Performance (Step 8 — after data kits)
+  • Enable Einstein Segment Creation (Step 9c)
+  • Enable Send Time Optimization (Step 9d)
+  • Link Data Graph in personalization dropdown (Step 6 final)
 
 PHASE 3 — PROGRAMMATIC (SF CLI, after data kits deployed):
-  ✅ sf api request rest /ssot/identity-resolutions --method POST (Step 5 - Individual + Account)
-  ✅ Verify Unified Individual + Account created (2,126 + 902 profiles)
-  □ Create Data Graph via browser automation (Step 6 — API broken)
-  □ Create Consent Framework via sObject API (Step 10)
-  □ Create Marketing Flows via automation-flow-generate (Step 11)
-  □ Create Campaign Agent via agentforce-generate (Step 12)
+  • sf api request rest /ssot/identity-resolutions --method POST (Step 5 - Individual + Account)
+  • Verify Unified Individual + Account rulesets PUBLISHED with profiles > 0
+  • Create Data Graph via browser automation (Step 6 — API broken)
+  • Create Consent Framework via sObject API (Step 10)
+  • Create Marketing Flows via automation-flow-generate (Step 11)
+  • Create Campaign Agent via agentforce-generate (Step 12)
 
 TOTAL HUMAN INTERACTION NEEDED: Step 1 only (Slack form submission)
 TOTAL AGENT TIME: ~5 min active + 30 min waiting for Data Kits

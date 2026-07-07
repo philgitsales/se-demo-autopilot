@@ -22,14 +22,14 @@
 | DMO column reference | [`reference/dmo-column-reference.md`](../reference/dmo-column-reference.md) |
 | Browser-automation tips | [`reference/browser-automation-tips.md`](../reference/browser-automation-tips.md) |
 | SSOT payload gotchas | [`reference/ssot-schema-gotchas.md`](../reference/ssot-schema-gotchas.md) |
+| Marketing Cloud Advanced | [`guides/marketing-cloud/mca-setup.md`](../guides/marketing-cloud/mca-setup.md) |
+| Marketing Cloud Engagement+ | [`guides/marketing-cloud/mce-plus-setup.md`](../guides/marketing-cloud/mce-plus-setup.md) |
+| MCA official-guide reference | [`reference/mca-official-guide-reference.md`](../reference/mca-official-guide-reference.md) |
 
 ## Still here (relocate in later reorg phases)
 
 | Platform | Guide | Manual Steps |
 |----------|-------|--------------|
-| Marketing Cloud Advanced | [marketing-cloud-advanced.md](marketing-cloud-advanced.md) | 1 (license request via Slack) |
-| Marketing Cloud Engagement+ | [marketing-cloud-engagement-plus.md](marketing-cloud-engagement-plus.md) | 2 (MC OAuth, Marketing Performance install) |
-| MCA official-guide reference | [mca-official-guide-reference.md](mca-official-guide-reference.md) | — |
 | Q-Brix baseline audit | [qbrix-baseline.md](qbrix-baseline.md) | — |
 | MCP Servers | [mcp-setup/README.md](mcp-setup/README.md) | — |
 

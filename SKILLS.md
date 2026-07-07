@@ -17,9 +17,9 @@ The `sf data360` community plugin provides CLI access to the full Data Cloud lif
 sf data360 man
 
 # Org diagnostics (run FIRST before any mutation work)
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --json
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --phase segment --json
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --phase act --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --phase segment --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --phase act --json
 ```
 
 ---
@@ -31,22 +31,22 @@ node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --ph
 
 ```bash
 # List available connector types
-sf data360 connection connector-list -o phil_master_sdo 2>/dev/null
+sf data360 connection connector-list -o <org> 2>/dev/null
 
 # List connections by type (REQUIRED — no global list-all)
-sf data360 connection list -o phil_master_sdo --connector-type SalesforceDotCom 2>/dev/null
-sf data360 connection list -o phil_master_sdo --connector-type SNOWFLAKE 2>/dev/null
+sf data360 connection list -o <org> --connector-type SalesforceDotCom 2>/dev/null
+sf data360 connection list -o <org> --connector-type SNOWFLAKE 2>/dev/null
 
 # Inspect specific connection
-sf data360 connection get -o phil_master_sdo --name <connection> 2>/dev/null
-sf data360 connection objects -o phil_master_sdo --name <connection> 2>/dev/null
-sf data360 connection fields -o phil_master_sdo --name <connection> 2>/dev/null
+sf data360 connection get -o <org> --name <connection> 2>/dev/null
+sf data360 connection objects -o <org> --name <connection> 2>/dev/null
+sf data360 connection fields -o <org> --name <connection> 2>/dev/null
 
 # Test connection
-sf data360 connection test -o phil_master_sdo --name <connection> --connector-type <type> 2>/dev/null
+sf data360 connection test -o <org> --name <connection> --connector-type <type> 2>/dev/null
 
 # Create from JSON
-sf data360 connection create -o phil_master_sdo -f connection.json 2>/dev/null
+sf data360 connection create -o <org> -f connection.json 2>/dev/null
 ```
 
 **Gotchas**:
@@ -63,20 +63,20 @@ sf data360 connection create -o phil_master_sdo -f connection.json 2>/dev/null
 
 ```bash
 # List streams and DLOs
-sf data360 data-stream list -o phil_master_sdo 2>/dev/null
-sf data360 dlo list -o phil_master_sdo 2>/dev/null
+sf data360 data-stream list -o <org> 2>/dev/null
+sf data360 dlo list -o <org> 2>/dev/null
 
 # Get stream details
-sf data360 data-stream get -o phil_master_sdo --name <stream> 2>/dev/null
+sf data360 data-stream get -o <org> --name <stream> 2>/dev/null
 
 # Run a stream (NOT for SFDC connector — that's UI-only)
-sf data360 data-stream run -o phil_master_sdo --name <stream> 2>/dev/null
+sf data360 data-stream run -o <org> --name <stream> 2>/dev/null
 
 # Create stream from CRM object
-sf data360 data-stream create-from-object -o phil_master_sdo --object Contact --connection SalesforceDotCom_Home 2>/dev/null
+sf data360 data-stream create-from-object -o <org> --object Contact --connection SalesforceDotCom_Home 2>/dev/null
 
 # Create from JSON definition
-sf data360 data-stream create -o phil_master_sdo -f stream.json 2>/dev/null
+sf data360 data-stream create -o <org> -f stream.json 2>/dev/null
 ```
 
 **Stream categories**:
@@ -100,20 +100,20 @@ sf data360 data-stream create -o phil_master_sdo -f stream.json 2>/dev/null
 
 ```bash
 # List DMOs (use --all for full catalog)
-sf data360 dmo list --all -o phil_master_sdo 2>/dev/null
-sf data360 dmo list -o phil_master_sdo 2>/dev/null
+sf data360 dmo list --all -o <org> 2>/dev/null
+sf data360 dmo list -o <org> 2>/dev/null
 
 # Describe DMO schema
-sf data360 query describe -o phil_master_sdo --table ssot__Individual__dlm 2>/dev/null
-sf data360 dmo get -o phil_master_sdo --name ssot__Individual__dlm --json 2>/dev/null
+sf data360 query describe -o <org> --table ssot__Individual__dlm 2>/dev/null
+sf data360 dmo get -o <org> --name ssot__Individual__dlm --json 2>/dev/null
 
 # Inspect mappings
-sf data360 dmo mapping-list -o phil_master_sdo --source Contact_Home__dll --target ssot__Individual__dlm 2>/dev/null
+sf data360 dmo mapping-list -o <org> --source Contact_Home__dll --target ssot__Individual__dlm 2>/dev/null
 
 # Identity resolution
-sf data360 identity-resolution list -o phil_master_sdo 2>/dev/null
-sf data360 identity-resolution create -o phil_master_sdo -f ir-ruleset.json 2>/dev/null
-sf data360 identity-resolution run -o phil_master_sdo --name Main 2>/dev/null
+sf data360 identity-resolution list -o <org> 2>/dev/null
+sf data360 identity-resolution create -o <org> -f ir-ruleset.json 2>/dev/null
+sf data360 identity-resolution run -o <org> --name Main 2>/dev/null
 ```
 
 **Gotchas**:
@@ -131,24 +131,24 @@ sf data360 identity-resolution run -o phil_master_sdo --name Main 2>/dev/null
 
 ```bash
 # List segments and CIs
-sf data360 segment list -o phil_master_sdo 2>/dev/null
-sf data360 calculated-insight list -o phil_master_sdo 2>/dev/null
+sf data360 segment list -o <org> 2>/dev/null
+sf data360 calculated-insight list -o <org> 2>/dev/null
 
 # Create segment from JSON
-sf data360 segment create -o phil_master_sdo -f segment.json --api-version 64.0 2>/dev/null
+sf data360 segment create -o <org> -f segment.json --api-version 64.0 2>/dev/null
 
 # Publish segment
-sf data360 segment publish -o phil_master_sdo --name My_Segment 2>/dev/null
+sf data360 segment publish -o <org> --name My_Segment 2>/dev/null
 
 # Check member count
-sf data360 segment count -o phil_master_sdo --name My_Segment 2>/dev/null
+sf data360 segment count -o <org> --name My_Segment 2>/dev/null
 
 # Run calculated insight
-sf data360 calculated-insight create -o phil_master_sdo -f ci.json 2>/dev/null
-sf data360 calculated-insight run -o phil_master_sdo --name Lifetime_Value 2>/dev/null
+sf data360 calculated-insight create -o <org> -f ci.json 2>/dev/null
+sf data360 calculated-insight run -o <org> --name Lifetime_Value 2>/dev/null
 
 # Verify with SQL
-sf data360 query sql -o phil_master_sdo --sql 'SELECT COUNT(*) FROM "UnifiedssotIndividualMain__dlm"' 2>/dev/null
+sf data360 query sql -o <org> --sql 'SELECT COUNT(*) FROM "UnifiedssotIndividualMain__dlm"' 2>/dev/null
 ```
 
 **Gotchas**:
@@ -166,25 +166,25 @@ sf data360 query sql -o phil_master_sdo --sql 'SELECT COUNT(*) FROM "Unifiedssot
 
 ```bash
 # List available platforms
-sf data360 activation platforms -o phil_master_sdo 2>/dev/null
+sf data360 activation platforms -o <org> 2>/dev/null
 
 # List targets and activations
-sf data360 activation-target list -o phil_master_sdo 2>/dev/null
-sf data360 activation list -o phil_master_sdo 2>/dev/null
+sf data360 activation-target list -o <org> 2>/dev/null
+sf data360 activation list -o <org> 2>/dev/null
 
 # Create target from JSON
-sf data360 activation-target create -o phil_master_sdo -f target.json 2>/dev/null
+sf data360 activation-target create -o <org> -f target.json 2>/dev/null
 
 # Create activation from JSON
-sf data360 activation create -o phil_master_sdo -f activation.json 2>/dev/null
+sf data360 activation create -o <org> -f activation.json 2>/dev/null
 
 # Verify activation data
-sf data360 activation data -o phil_master_sdo --name <activation> 2>/dev/null
+sf data360 activation data -o <org> --name <activation> 2>/dev/null
 
 # Data actions
-sf data360 data-action-target list -o phil_master_sdo 2>/dev/null
-sf data360 data-action-target create -o phil_master_sdo -f target.json 2>/dev/null
-sf data360 data-action create -o phil_master_sdo -f action.json 2>/dev/null
+sf data360 data-action-target list -o <org> 2>/dev/null
+sf data360 data-action-target create -o <org> -f target.json 2>/dev/null
+sf data360 data-action create -o <org> -f action.json 2>/dev/null
 ```
 
 **Gotchas**:
@@ -206,23 +206,23 @@ sf data360 data-action create -o phil_master_sdo -f action.json 2>/dev/null
 
 ```bash
 # Quick count
-sf data360 query sql -o phil_master_sdo --sql 'SELECT COUNT(*) FROM "ssot__Individual__dlm"' 2>/dev/null
+sf data360 query sql -o <org> --sql 'SELECT COUNT(*) FROM "ssot__Individual__dlm"' 2>/dev/null
 
 # Paginated results
-sf data360 query sqlv2 -o phil_master_sdo --sql 'SELECT * FROM "ssot__Individual__dlm"' 2>/dev/null
+sf data360 query sqlv2 -o <org> --sql 'SELECT * FROM "ssot__Individual__dlm"' 2>/dev/null
 
 # Async for large results
-sf data360 query async-create -o phil_master_sdo --sql 'SELECT * FROM "ssot__Individual__dlm"' 2>/dev/null
+sf data360 query async-create -o <org> --sql 'SELECT * FROM "ssot__Individual__dlm"' 2>/dev/null
 
 # Describe table schema
-sf data360 query describe -o phil_master_sdo --table ssot__Individual__dlm 2>/dev/null
+sf data360 query describe -o <org> --table ssot__Individual__dlm 2>/dev/null
 
 # Search indexes
-sf data360 search-index list -o phil_master_sdo 2>/dev/null
+sf data360 search-index list -o <org> 2>/dev/null
 
 # Vector/hybrid search
-sf data360 query vector -o phil_master_sdo --index <index> --query "search text" --limit 5 2>/dev/null
-sf data360 query hybrid -o phil_master_sdo --index <index> --query "search text" --limit 5 2>/dev/null
+sf data360 query vector -o <org> --index <index> --query "search text" --limit 5 2>/dev/null
+sf data360 query hybrid -o <org> --index <index> --query "search text" --limit 5 2>/dev/null
 ```
 
 **Gotchas**:
@@ -373,21 +373,21 @@ All templates are in `skills/data360-orchestrate/assets/definitions/`:
 
 ```bash
 # Full org diagnosis
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --json
 
 # Phase-specific diagnosis
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --phase connect --json
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --phase prepare --json
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --phase harmonize --json
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --phase segment --json
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --phase act --json
-node skills/data360-orchestrate/scripts/diagnose-org.mjs -o phil_master_sdo --phase retrieve --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --phase connect --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --phase prepare --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --phase harmonize --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --phase segment --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --phase act --json
+node skills/data360-orchestrate/scripts/diagnose-org.mjs -o <org> --phase retrieve --json
 
 # Data spaces
-sf data360 data-space list -o phil_master_sdo 2>/dev/null
+sf data360 data-space list -o <org> 2>/dev/null
 
 # Health check (advisory only — checks search-index endpoint only)
-sf data360 doctor -o phil_master_sdo 2>/dev/null
+sf data360 doctor -o <org> 2>/dev/null
 ```
 
 **Pipeline flow**: Connect → Prepare → Harmonize → Segment → Act → Retrieve
@@ -413,14 +413,15 @@ sf data360 man
 
 ---
 
-## This Project's Org Details
+## Org-Specific Details
 
-```
-Org Alias: phil_master_sdo
-Data Space: default
-```
+Every org has its own alias, data space, and record IDs. Check `org-state/<your-alias>.md` for the current org's:
+- Org alias, ID, and instance URL
+- Data space name and ID
+- Identity resolution ruleset IDs
+- Unified profile counts and DMO names
+- Segment IDs and activation target IDs
 
-See `data-cloud-setup/README.md` for full IDs, segment definitions, and activation target details.
 See `CLAUDE.md` for Marketing Cloud API details and connection info.
 See `reference/mc-journey-api.md` and `docs/mc-email-and-content-guide.md` for MC API specifics.
 

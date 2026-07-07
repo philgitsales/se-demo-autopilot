@@ -6,20 +6,17 @@
 
 ## Environment
 
-| Component | Detail |
-|---|---|
-| SDO | Q-Brix Demo Boost SDO |
-| Org Alias | `qbrix_sdo` |
-| Org ID | `00DKa00000feW6HMAU` |
-| Instance URL | `https://storm-87f555d72a0e6b.my.salesforce.com` |
-| Username | `storm.87f555d72a0e6b@salesforce.com` |
-| API Version | 67.0 |
-| Data Space | `default` (`0vhKa000000ktrAIAQ`) |
-| MC Business Unit | TBD (resolving in Phase 5) |
-| MC Activation Target | None yet (Phase 5 — DC→MC connect) |
-| Identity Resolution | Ruleset `IND1` (`1irKa0000008Pw0IAE`) — PUBLISHED, 501 unified profiles (Email+Phone match) |
-| Data Cloud Status | Profiles populated, IR published. Streams synced, DMOs filled. Segments/activation pending (Phase 4-5). See `docs/post-data-cloud-deployment-optimizations.md` |
-| Previous Org (ref) | `phil_master_sdo` — manual setup, still connected for comparison |
+**Current org: `qbrix_sdo`** (Q-Brix Demo Boost + Marketing Cloud Advanced SDO).
+
+> ⚠️ **Do NOT hardcode org IDs, instance hosts, usernames, ruleset IDs, or profile counts into
+> guides or into this file.** The live per-org state — org ID, instance URL, username, API version,
+> data space, IR rulesets, MC business unit, activation target, DMO counts, and every open issue —
+> lives in **`org-state/qbrix_sdo.md`** and is the single source of truth. Machine-readable creds
+> are in `config/.env` (gitignored). Re-derive any value with the relevant guide's VERIFY block
+> before trusting it; the org itself is authoritative, `org-state` is advisory.
+
+To point this project at a different org: switch the CLI default (`sf config set target-org <alias>`),
+create `org-state/<alias>.md` from `org-state/_TEMPLATE.md`, and update the alias above.
 
 ### Connected MCPs
 
@@ -51,9 +48,11 @@ This is the single decision flow for any task against the demo environment. Foll
 ### Step 1: Understand the task
 
 Before executing anything:
-- Check `setup-guides/` and `docs/` for existing documentation on this operation
-- Check setup-guides' troubleshooting tables for known failures or preferred methods
-- For Data Cloud work, read `SKILLS.md` first
+- Check `guides/**` for the org-agnostic procedure, and `reference/**` for schemas/gotchas/API access
+- Check `org-state/<current-alias>.md` for what's already done in THIS org (re-verify — it's advisory, not authority)
+- Check the guide's troubleshooting table for known failures or preferred methods
+- For Data Cloud work, read `SKILLS.md` first; for setup order, read `guides/MASTER-SETUP.md`
+- (`setup-guides/` still holds a few legacy playbooks not yet migrated — check there if a guide isn't in `guides/` yet)
 
 ### Step 2: Execute — method fallback chain
 
@@ -81,7 +80,7 @@ Level 3 → Browser automation (browser MCP — click through UI)
 
 If all execution methods fail and you don't know why:
 
-1. Search `setup-guides/` troubleshooting tables for the exact error
+1. Search the relevant `guides/**` troubleshooting tables (and `reference/ssot-schema-gotchas.md`) for the exact error
 2. Use `platform-docs-get` for official Salesforce docs (DO NOT use WebFetch/curl on SF docs — they return empty shells):
    ```bash
    python3 skills/platform-docs-get/scripts/extract_help_salesforce.py --url "<URL>" --stealth --pretty
@@ -109,9 +108,10 @@ The hard stop triggers Step 3 (research) or Step 4 (ask human). Never push past 
 ### Logging — build institutional knowledge
 
 When an operation succeeds via a fallback method (or fails on the expected method):
-- Add a row to the relevant setup guide's troubleshooting table
-- Note the reliable path in the guide's "What We Actually Did" section
-- Future sessions will check these tables in Step 1, so keep them accurate
+- Add a row to the relevant `guides/**` troubleshooting table (org-agnostic: the *what/why*, not this org's IDs)
+- Record this org's concrete result (IDs, counts, status) in `org-state/<current-alias>.md`
+- Keep durable gotchas in `reference/**` if they're reusable across orgs
+- Future sessions check these in Step 1, so keep them accurate. Run `scripts/lint-guides.sh guides` to confirm no org-state leaked into a guide.
 
 ---
 
@@ -119,8 +119,9 @@ When an operation succeeds via a fallback method (or fails on the expected metho
 
 **Always:**
 - NEVER commit credentials (`config/.env` is gitignored)
-- Read `setup-guides/` before starting work on any platform
-- Update `setup-guides/` with every discovery — these guides are the product
+- NEVER hardcode org IDs, instance hosts, usernames, ruleset IDs, or profile counts into `guides/**` — those belong in `org-state/<alias>.md`. `reference/**` may cite example IDs only when flagged "reference org — yours will differ."
+- Read the relevant `guides/**` (+ `org-state/<current-alias>.md`) before starting work on any platform
+- Update `guides/**` with every reusable discovery, and `org-state/<alias>.md` with this org's concrete results — the guides are the product
 - Keep demo content professional (use NTO, Cumulus Financial, etc.)
 - Before delivering output, re-read the relevant rules/guides and verify compliance
 - After completing a step, feature, or discovery: update the workstream file and prompt the user to authorize a commit + push
@@ -139,18 +140,28 @@ Update the workstream file when you make progress.
 
 | What you need | Where it lives |
 |---|---|
+| Live per-org state (IDs, counts, open issues) | `org-state/<alias>.md` |
+| Cross-product setup order | `guides/MASTER-SETUP.md` |
+| Data Cloud setup | `guides/data-cloud/` |
+| Marketing Cloud Advanced / Engagement+ | `guides/marketing-cloud/` |
+| DC → MC activation | `guides/data-cloud/data-cloud-to-marketing-cloud.md` |
+| Reusable schemas / gotchas / API access | `reference/` (see `reference/README.md`) |
+| Journey Builder API | `reference/mc-journey-api.md` |
+| Emails, DEs, sends, automations | `reference/mc-email-and-content-api.md` |
+| MC API auth & key IDs | `reference/mc-api-access.md` |
+| System architecture | `reference/architecture.md` |
 | Active work (current step) | `docs/workstreams/` |
 | Roadmap & status | `docs/roadmap.md` |
-| System architecture | `reference/architecture.md` |
-| Journey Builder API | `reference/mc-journey-api.md` |
-| Emails, DEs, sends, automations | `docs/mc-email-and-content-guide.md` |
-| DC → MC activation | `setup-guides/data-cloud-to-marketing-cloud.md` |
-| MC API auth & key IDs | `reference/mc-api-access.md` |
-| All platform setup guides | `setup-guides/README.md` |
 | Data Cloud CLI commands | `SKILLS.md` |
 | All installed SF skills | `AGENTS.md` |
 | Connected MCP servers | `MCPS.md` |
 | Org credentials | `config/.env` (NEVER commit) |
+
+> **Durability zones** (see `guides/README.md`): **`guides/**`** = org-agnostic procedure (no org
+> IDs/counts). **`reference/**`** = reusable schemas/API (example IDs allowed, flagged as reference).
+> **`org-state/<alias>.md`** = the ONLY home for live IDs/counts/status. **`archive/<alias>/`** =
+> frozen expired-org history — never a source of current truth. `setup-guides/` is legacy and being
+> drained into the zones above.
 
 ```
 se-demo-autopilot/
@@ -159,11 +170,15 @@ se-demo-autopilot/
 ├── AGENTS.md              ← Installed SF skills inventory
 ├── MCPS.md               ← Connected MCP servers & when to use them
 ├── config/.env            ← Credentials (gitignored)
-├── setup-guides/          ← Platform setup playbooks
-├── docs/                  ← Architecture, API guides, roadmap, workstreams
-├── data-cloud-setup/      ← DC status & segments
+├── guides/                ← Org-agnostic setup procedure (data-cloud/, marketing-cloud/, MASTER-SETUP.md)
+├── reference/             ← Reusable schemas, gotchas, API access, architecture
+├── org-state/             ← Live per-org state (one file per alias) — the only home for live IDs/counts
+├── archive/               ← Frozen expired-org history (never current truth)
+├── setup-guides/          ← Legacy playbooks (draining into guides/ + reference/)
+├── docs/                  ← Roadmap, workstreams, deployment notes
+├── data-cloud-setup/      ← DC artifacts & definitions
 ├── skills/                ← Salesforce agent skills
 ├── previews/              ← HTML email previews
 ├── data-templates/        ← (future) Industry data templates
-└── scripts/               ← (future) Automation scripts
+└── scripts/               ← Automation scripts (incl. lint-guides.sh)
 ```

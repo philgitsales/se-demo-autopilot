@@ -246,10 +246,10 @@ exact command or curl that accomplishes this step
 **CLI/API path** (for Permission Set assignment):
 ```bash
 # Find the permission set name (it's NOT what the UI label says)
-sf data query --query "SELECT Id, Name, Label FROM PermissionSet WHERE Label LIKE '%Tableau Next Included%'" -o phil_master_sdo
+sf data query --query "SELECT Id, Name, Label FROM PermissionSet WHERE Label LIKE '%Tableau Next Included%'" -o <org>
 
 # Assign it (API name is "TableauEinsteinIncludedAppBusinessUser")
-sf org assign permset --name "TableauEinsteinIncludedAppBusinessUser" -o phil_master_sdo
+sf org assign permset --name "TableauEinsteinIncludedAppBusinessUser" -o <org>
 ```
 
 **Gotchas**:
@@ -258,8 +258,7 @@ sf org assign permset --name "TableauEinsteinIncludedAppBusinessUser" -o phil_ma
 - The "Install" button becomes disabled/greyed after clicking — the page doesn't give immediate visual feedback; switch to the "Marketing Performance" tab to see progress
 - The progress bar on the main page view can appear stale (stuck at 65%) — click into the "Create Marketing Performance" event row or refresh to see real progress
 - The permission set name in the UI is "Tableau Next Included App Business User" but the API name is `TableauEinsteinIncludedAppBusinessUser` — the obvious guesses (`Tableau_Next_Included_App_Business_User`, `TableauNextIncludedAppBusinessUser`) do NOT work
-- Permission set ID: `0PSg7000003mQZXGA2`
-- In this org the permission set was already assigned to the admin user (duplicate assignment error = success)
+- In some orgs the permission set may already be assigned to the admin user (duplicate assignment error = success)
 - Direct URL `https://<instance>.my.salesforce.com/lightning/setup/MarketingPerformance/home` works reliably for navigation
 - Quick Find search for "Marketing Performance" does NOT filter the tree; you must manually expand Marketing Cloud > Marketing Features in the tree
 
@@ -310,13 +309,13 @@ Notes:
 
 **CLI path** (permission set fix):
 ```bash
-sf org assign permset --name "UnifiedMarketingStarterUserPermSet" -o phil_master_sdo
-sf org assign permset --name "CDPMarketingManagerEnhancedSecurity" -o phil_master_sdo
+sf org assign permset --name "UnifiedMarketingStarterUserPermSet" -o <org>
+sf org assign permset --name "CDPMarketingManagerEnhancedSecurity" -o <org>
 ```
 
 **Browser path**:
-- **URL (Customer Engagement page)**: `https://storm-e3b3a339aa547e.my.salesforce-setup.com/lightning/setup/UnifiedMarketingCustomerEngagement/home`
-- **URL (Scoring Setup page)**: `https://storm-e3b3a339aa547e.my.salesforce-setup.com/lightning/setup/ScoreRuleConfigurationSetup/home`
+- **URL (Customer Engagement page)**: `https://<instance>.my.salesforce-setup.com/lightning/setup/UnifiedMarketingCustomerEngagement/home`
+- **URL (Scoring Setup page)**: `https://<instance>.my.salesforce-setup.com/lightning/setup/ScoreRuleConfigurationSetup/home`
 - **Sequence**:
   1. Navigate to Customer Engagement page (URL above)
   2. Click "Go to Scoring Setup" button → lands on ScoreRuleConfigurationSetup page
