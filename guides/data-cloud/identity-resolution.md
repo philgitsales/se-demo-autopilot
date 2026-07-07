@@ -1,7 +1,8 @@
 # Setup Guide: Identity Resolution in Data Cloud
 
 > **What this does**: Unifies source profiles (Individual + Contact Points) into a single identity graph. Creates unified DMOs that link all records belonging to the same person/account.
-> **Status**: FULLY WORKING in phil_master_sdo (2,126 unified profiles)
+>
+> **Org-agnostic procedure.** Whether a given org's ruleset is published and how many unified profiles it produced is **org-state** — recorded (and re-verified) in `org-state/<alias>.md`, never asserted here. Use the VERIFY steps to confirm the shape of success (`rulesetStatus == PUBLISHED`, unified count `> 0`).
 
 ---
 
@@ -304,7 +305,7 @@ sf data360 identity-resolution list -o <org> 2>/dev/null
 | Error | Cause | Fix |
 |-------|-------|-----|
 | `Ruleset ID '${suffix}' is already in use` | CLI bug with `sf data360 identity-resolution create` | Use REST API directly instead of CLI |
-| `Identity Resolution not found: Main` | GET by name doesn't work | Use GET by ID (the `1irg...` ID from the list response) |
+| `Identity Resolution not found: Main` | GET by name doesn't work | Use GET by ID (the `1ir…`-prefixed ID from the list response) |
 | `Unrecognized field "configurationType"` | Including `configurationType` in PATCH | Remove it — only valid for POST (create) |
 | `METHOD_NOT_ALLOWED` on PUT | Tried PUT instead of PATCH | Use PATCH for updates |
 | `0 unified profiles` after run | No data in Individual or Contact Point DMOs | Run data streams first (UI for SFDC connector) |
@@ -312,13 +313,21 @@ sf data360 identity-resolution list -o <org> 2>/dev/null
 
 ---
 
-## Key IDs (phil_master_sdo)
+## Where your org's ruleset details live
 
+The ruleset record ID (`1ir…` prefix), its status, match-rule set, and source→unified profile
+counts are **org-state**. After creating/publishing the ruleset, capture them in
+`org-state/<alias>.md`:
+
+```bash
+# Ruleset ID + status (record the 1ir… ID and rulesetStatus in org-state)
+sf api request rest "/services/data/v66.0/ssot/identity-resolutions" -o <org> 2>/dev/null
+
+# Unified profile count (record the number in org-state)
+sf api request rest "/services/data/v64.0/ssot/query" -o <org> --method POST \
+  --body '{"sql": "SELECT COUNT(*) FROM UnifiedIndividual__dlm"}' 2>/dev/null
 ```
-IDR Ruleset ID:        1irg70000000Wg0AAE
-IDR Ruleset Name:      Main
-IDR Status:            PUBLISHED
-Match Rules:           2 (Exact Email, Exact Phone)
-Source Profiles:       2,126
-Unified Profiles:      2,126
-```
+
+> Note the unified DMO name is org-dependent: a default ruleset produces `UnifiedIndividual__dlm`,
+> but a ruleset created with a non-default suffix produces `Unified<suffix>IndividualInd1__dlm`-style
+> names. Confirm the actual DMO name in your org and record it in `org-state/<alias>.md`.

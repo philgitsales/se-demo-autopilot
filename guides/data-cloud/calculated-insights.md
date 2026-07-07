@@ -1,7 +1,8 @@
 # Setup Guide: Calculated Insights in Data Cloud
 
 > **What this does**: Creates aggregated metrics from DMO data using SQL expressions. Think of them as materialized views that compute counts, sums, averages across your data model.
-> **Status**: FULLY WORKING in phil_master_sdo (2 active insights)
+>
+> **Org-agnostic procedure.** Which CIs a given org has created, and their row counts, are **org-state** — recorded in `org-state/<alias>.md`. Confirm the shape of success here (CI `calculatedInsightStatus == ACTIVE`, `lastRunStatus == SUCCESS`, query returns rows).
 
 ---
 
@@ -190,9 +191,20 @@ sf api request rest "/services/data/v64.0/ssot/query" -o <org> --method POST --b
 
 ---
 
-## Key IDs (phil_master_sdo)
+## Where your org's CIs are recorded
 
+The set of Calculated Insights a given org has created (their `__cio` names + row counts) is
+**org-state**. List them and record in `org-state/<alias>.md`:
+
+```bash
+sf api request rest "/services/data/v66.0/ssot/calculated-insights" -o <org> 2>/dev/null
 ```
-Web_Engagement_Score__cio    — Visit count + time on page per contact
-High_Intent_Page_Visits__cio — Pricing/demo/contact page visits per contact
-```
+
+Two CIs this project commonly builds for demos (definitions are reusable, the numbers are not):
+
+| CI | What it computes |
+|----|------------------|
+| `Web_Engagement_Score__cio` | Visit count + time on page per contact |
+| `High_Intent_Page_Visits__cio` | Pricing/demo/contact page visits per contact |
+
+The reusable JSON definitions live in `data-cloud-setup/artifacts/`.

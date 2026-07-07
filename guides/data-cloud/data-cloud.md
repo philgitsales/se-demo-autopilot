@@ -3,7 +3,11 @@
 > **What this does**: Ingests CRM data into Data Cloud, harmonizes it into unified profiles,
 > and creates targetable segments. These segments can then be activated to Marketing Cloud
 > (see `data-cloud-to-marketing-cloud.md`) or other destinations.
-> **Status**: FULLY WORKING in phil_master_sdo — all 7 steps proven end-to-end
+>
+> **This is org-agnostic procedure.** Whether a *given* org has completed these steps — and the
+> concrete IDs/counts it produced — lives in `org-state/<alias>.md`, never here. Each step ends
+> with a read-only VERIFY block: run it against your org and confirm the **shape of success**
+> (status `PUBLISHED`, `count > 0`), then record the actual value in org-state.
 
 ---
 
@@ -185,7 +189,7 @@ sf data360 data-stream list -o <org> 2>/dev/null
 
 ## Step 3: Trigger Data Stream Sync (UI-gated, but AGENT-EXECUTABLE via browser)
 
-> **This is UI-only at the platform level — but an AGENT can do it end-to-end with the `browser` MCP. Do NOT hand this to a human.** Proven on `qbrix_sdo` 2026-07-05: 26 dormant streams run, all profile DMOs populated, ~15 min total. Full walkthrough below.
+> **This is UI-only at the platform level — but an AGENT can do it end-to-end with the `browser` MCP. Do NOT hand this to a human.** Reproducible playbook below: on a freshly Q-Brix'd SDO expect a couple dozen dormant streams to run, all profile DMOs populated, ~15 min total. The exact stream count and per-org numbers go in `org-state/<alias>.md`; the browser flow is identical on any org.
 
 **Why the CLI can't do it**: The SalesforceDotCom connector rejects non-interactive runs:
 ```
@@ -195,7 +199,7 @@ Confirmed dead ends (don't waste time re-testing): `sf data360 data-stream run`,
 
 ### The agent playbook (copy this exactly)
 
-This is the reliable, reproducible path. On a fresh SDO the numbers/IDs differ but every step is identical.
+This is the reliable, reproducible path. On a fresh SDO the numbers/IDs differ but every step is identical. The general browser techniques used here (frontdoor auth, record-ID navigation, a11y-tree clicking) are documented once in **`reference/browser-automation-tips.md`** — this section is the worked Data-Cloud application of them.
 
 **① Find which streams need running** — the real signal is `lastRunStatus`, NOT `status` (status is always `ACTIVE` even when never synced):
 ```bash
@@ -257,7 +261,7 @@ for t in ssot__Individual__dlm ssot__Account__dlm ssot__Lead__dlm ssot__ContactP
 done
 ```
 
-**Proven result (qbrix_sdo, 2026-07-05):** all 75 streams run; DMOs went 0 → Individual **521** (Contact 144 + Lead 377 both map to Individual), Account **91**, Lead **377**, ContactPointEmail **521**, Phone **612**, Address **612**. Contact-point DMOs populate automatically on sync — no separate mapping step needed.
+**Expected shape of success:** after running the dormant streams, every stream is off `NONE` (mostly `SUCCESS`, a few briefly `PENDING`) and the profile DMOs go from 0 to populated — Individual, Account, Lead, ContactPointEmail, ContactPointPhone, ContactPointAddress all `> 0`. Note that both Contact and Lead map into `ssot__Individual__dlm`, so Individual ≈ Contact + Lead counts. Contact-point DMOs populate automatically on sync — no separate mapping step needed. Record the actual per-DMO counts in `org-state/<alias>.md`.
 
 ### Pitfalls:
 - After creating a NEW stream you must run it via this browser flow — it won't auto-sync.
@@ -406,13 +410,13 @@ sf api request rest "/services/data/v64.0/ssot/query" -o <org> --method POST --b
 ### Pitfalls:
 - **DO NOT use `sf data360 identity-resolution create`** — has `${suffix}` bug. Use REST API.
 - **PATCH rejects `configurationType`** — omit it from update payloads
-- **GET by name doesn't work** — must use the ID (e.g., `1irg70000000Wg0AAE`)
+- **GET by name doesn't work** — must use the ruleset record ID (a `1ir…`-prefixed ID; your org's value is in `org-state/<alias>.md`, or list rulesets to find it)
 - **Use `--body "@/path/file.json"`, NOT `--file`** — `sf api request rest --file` errors with `No 'mode' found in 'body' entry` (it expects a full request-definition wrapper). For a raw JSON body, write it to a file and pass `--body "@file"`. Avoids all shell-escaping pain with big match-rule payloads.
 - **Phone match rules ONLY work on `ssot__FormattedE164PhoneNumber__c`** — a rule on `ssot__TelephoneNumber__c` (or other phone fields) fails with `INVALID_INPUT: Match method type 'EXACT_NORMALIZED' is not allowed to use for the field`, even if that field has MORE data populated. Always use the E164 field for phone matching; records without an E164 value simply match via email instead.
-- **PATCH auto-publishes** — on a `NEW` ruleset, adding match rules via PATCH flips it `NEW → PUBLISHING → PUBLISHED` with no separate publish call, and (if `doesRunAutomatically: true`) starts the identity job immediately. First-ever job populated unified profiles in ~1 min for 521 individuals (`qbrix_sdo`, 2026-07-05).
+- **PATCH auto-publishes** — on a `NEW` ruleset, adding match rules via PATCH flips it `NEW → PUBLISHING → PUBLISHED` with no separate publish call, and (if `doesRunAutomatically: true`) starts the identity job immediately. The first-ever job typically populates unified profiles in ~1 min at demo-data scale.
 - IR requires ContactPointEmail (or Phone/Address) data mapped with `PartyId` → Individual relationship
 - If no contact point data exists, skip IDR — segments still work on non-unified DMOs
-- Consolidation DOES happen with real demo data: on `qbrix_sdo`, 521 source Individuals resolved to **501 unified profiles** (20 dups merged on email/phone). 0% consolidation is only expected with genuinely single-source, dup-free data.
+- Consolidation DOES happen with real demo data: overlapping email/phone across source records merges them into fewer unified profiles (unified count < source count). 0% consolidation is only expected with genuinely single-source, dup-free data. Record your org's source→unified numbers in `org-state/<alias>.md`.
 - With `doesRunAutomatically: true`, IDR re-runs after each data ingestion
 
 ---
@@ -478,7 +482,7 @@ sf api request rest "/services/data/v64.0/ssot/segments" -o <org> 2>/dev/null
 ### Pitfalls:
 - **`Need api name of DMO`** = SQL uses a table alias. Use fully-qualified `DMO.column` names (see template warning above). This is the #1 segment-create failure.
 - **After create, segment is `PROCESSING` for ~30s** — `publish` fails with `Illegal Segment state: PROCESSING. Segment must be in ACTIVE state` until it flips to `ACTIVE`. Poll `segment list` first, then publish. (Not an error — just timing.)
-- **`segmentStatus: ACTIVE` + `publishStatus: PUBLISHING` is fine** — `lastSegmentMemberCount` resolves within ~20s even while the membership table finishes materializing. On `qbrix_sdo` (2026-07-05): `High_Value_Accounts` = 40 members (Accounts revenue > $10M, 40 of 91).
+- **`segmentStatus: ACTIVE` + `publishStatus: PUBLISHING` is fine** — `lastSegmentMemberCount` resolves within ~20s even while the membership table finishes materializing. (Member counts for the segments a given org has built are recorded in `org-state/<alias>.md`.)
 - Segments will show 0 members if the underlying DMO has no data (Step 3 not done)
 - Publishing is often asynchronous — wait and re-check count
 - `segment members` returns opaque IDs; use SQL joins for human-readable details
@@ -527,45 +531,19 @@ sf api request rest "/services/data/v64.0/ssot/query" -o <org> --method POST --b
 
 ---
 
-## DMO Column Reference (materialized fields only)
+## DMO Column Reference
 
-These are the ACTUAL queryable columns. Not all defined DMO fields are materialized.
+Segment and CI SQL can only reference **materialized** columns, and must SELECT the primary key
+plus its Key Qualifier (`ssot__Id__c` + `KQ_Id__c`). The standard `ssot__Individual__dlm` and
+`ssot__Account__dlm` column lists — plus the "discover columns on any DMO" recipe — live in
+**`reference/dmo-column-reference.md`** (they're the same across orgs, so they're reference, not
+procedure). Quick discovery when you need it mid-flow:
 
-### ssot__Individual__dlm (21 columns):
-```
-ssot__Id__c, KQ_Id__c, KQ_PrimaryAccountId__c, ssot__BirthDate__c,
-ssot__CreatedDate__c, ssot__DataSourceId__c, ssot__DataSourceObjectId__c,
-ssot__DeathDate__c, ssot__ExternalRecordId__c, ssot__ExternalSourceId__c,
-ssot__FirstName__c, ssot__GenderId__c, ssot__GenderIdentity__c,
-ssot__LastModifiedDate__c, ssot__LastName__c, ssot__PersonName__c,
-ssot__PhotoURL__c, ssot__PrimaryAccountId__c, ssot__Pronoun__c,
-ssot__Salutation__c, ssot__TitleName__c
-```
-
-### ssot__Account__dlm (28 columns):
-```
-ssot__Id__c, KQ_Id__c, KQ_BillContactAddressId__c, KQ_OwnerId__c,
-KQ_ParentAccountId__c, KQ_SalesPhoneId__c, ssot__AccountBusinessType__c,
-ssot__AccountOwnershipType__c, ssot__AccountRatingType__c, ssot__AccountSource__c,
-ssot__AccountTypeId__c, ssot__AccountType__c, ssot__AnnualRevenueAmount__c,
-ssot__BillContactAddressId__c, ssot__CreatedDate__c, ssot__DataSourceId__c,
-ssot__DataSourceObjectId__c, ssot__Description__c, ssot__EmployeeCount__c,
-ssot__LastActivityDate__c, ssot__LastModifiedDate__c, ssot__Name__c,
-ssot__Number__c, ssot__OwnerId__c, ssot__ParentAccountId__c,
-ssot__PrimaryIndustry__c, ssot__SalesPhoneId__c, ssot__WebsiteAddr__c
-```
-
-### To discover columns on any DMO:
 ```bash
-# Option A: CLI (sometimes fails with "query failed" on complex tables)
-sf data360 query sql -o <org> --sql 'SELECT * FROM "<dmo_name>" LIMIT 1' 2>/dev/null
-
-# Option B: REST API (more reliable — always use this if Option A fails)
-sf api request rest "/services/data/v64.0/ssot/query" -o <org> --method POST --body '{"sql": "SELECT * FROM <dmo_name> LIMIT 1"}' 2>/dev/null
-# The "metadata" key in the response shows the real column list with types
+# REST API (most reliable; no table quotes needed) — "metadata" key shows real columns + types
+sf api request rest "/services/data/v64.0/ssot/query" -o <org> --method POST \
+  --body '{"sql": "SELECT * FROM <dmo_name> LIMIT 1"}' 2>/dev/null
 ```
-
-**Note**: The REST endpoint (`/ssot/query` POST with `{"sql": "..."}`) does NOT require quotes around table names, unlike the CLI which needs double-quotes. Both work with standard SQL syntax.
 
 ---
 
@@ -587,34 +565,14 @@ sf data query -q "SELECT Id FROM PermissionSet WHERE Profile.Name = 'System Admi
 sf api request rest "/services/data/v64.0/ssot/segments" -o <org> 2>/dev/null
 ```
 
-### Example values (from a reference org — YOUR org will differ):
-```
-Org Alias:                    phil_master_sdo
-Data Space:                   default
-DataSpaceId:                  0vhg70000002SZhAAM
-Admin FieldPermissions Parent: 0PSg7000003mQaxGAE
-CRM Connection Name:          SalesforceDotCom_Home
+### Where the concrete values for *your* org live
 
-Identity Resolution:
-  Ruleset ID:                 1irg70000000Wg0AAE
-  Ruleset Name:               Main
-  Status:                     PUBLISHED (auto-runs on ingestion)
-  Unified Profiles:           2,126
-  Match Rules:                Exact Email + Exact Phone
-
-Calculated Insights:
-  Web_Engagement_Score__cio   2,058 contacts with web engagement data
-  High_Intent_Page_Visits__cio  942 contacts with high-intent visits
-
-DMO Record Counts:
-  ssot__Individual__dlm:          2,126
-  ssot__Account__dlm:             902
-  ssot__ContactPointEmail__dlm:   2,126
-  ssot__ContactPointPhone__dlm:   3,028
-  ssot__ContactPointAddress__dlm: 3,028
-  WebActivity_Home__dlm:          8,001
-  UnifiedIndividual__dlm:         2,126
-```
+Every value the discovery commands above return — Data Space ID, CRM connection name, admin
+permission-set ID, IR ruleset ID + status + unified-profile count, per-DMO record counts,
+Calculated Insight names + row counts — is **org-state**, not procedure. Run the commands,
+then record the results in **`org-state/<alias>.md`** under the Data Cloud section. That file
+is the single source of truth for "what this org currently has"; this guide only tells you how
+to (re-)derive it. Never copy another org's numbers here — re-run the VERIFY blocks instead.
 
 ---
 

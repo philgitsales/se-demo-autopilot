@@ -15,15 +15,18 @@
 | New SDO onboarding | [`guides/00-prerequisites/new-sdo-onboarding.md`](../guides/00-prerequisites/new-sdo-onboarding.md) |
 | Salesforce docs retrieval | [`guides/00-prerequisites/salesforce-docs-retrieval.md`](../guides/00-prerequisites/salesforce-docs-retrieval.md) |
 | Marketing Cloud REST API | [`reference/mc-api-access.md`](../reference/mc-api-access.md) |
+| Data Cloud (spine) | [`guides/data-cloud/data-cloud.md`](../guides/data-cloud/data-cloud.md) |
+| Identity Resolution | [`guides/data-cloud/identity-resolution.md`](../guides/data-cloud/identity-resolution.md) |
+| Calculated Insights | [`guides/data-cloud/calculated-insights.md`](../guides/data-cloud/calculated-insights.md) |
+| Data Cloud → Marketing Cloud | [`guides/data-cloud/data-cloud-to-marketing-cloud.md`](../guides/data-cloud/data-cloud-to-marketing-cloud.md) |
+| DMO column reference | [`reference/dmo-column-reference.md`](../reference/dmo-column-reference.md) |
+| Browser-automation tips | [`reference/browser-automation-tips.md`](../reference/browser-automation-tips.md) |
+| SSOT payload gotchas | [`reference/ssot-schema-gotchas.md`](../reference/ssot-schema-gotchas.md) |
 
 ## Still here (relocate in later reorg phases)
 
 | Platform | Guide | Manual Steps |
 |----------|-------|--------------|
-| Data Cloud | [data-cloud.md](data-cloud.md) | 1 (data stream sync) |
-| Identity Resolution | [identity-resolution.md](identity-resolution.md) | 0 (fully programmatic) |
-| Calculated Insights | [calculated-insights.md](calculated-insights.md) | 0 (fully programmatic) |
-| Data Cloud → Marketing Cloud | [data-cloud-to-marketing-cloud.md](data-cloud-to-marketing-cloud.md) | 1 (MC Connection OAuth) |
 | Marketing Cloud Advanced | [marketing-cloud-advanced.md](marketing-cloud-advanced.md) | 1 (license request via Slack) |
 | Marketing Cloud Engagement+ | [marketing-cloud-engagement-plus.md](marketing-cloud-engagement-plus.md) | 2 (MC OAuth, Marketing Performance install) |
 | MCA official-guide reference | [mca-official-guide-reference.md](mca-official-guide-reference.md) | — |

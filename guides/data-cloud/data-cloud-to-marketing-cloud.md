@@ -240,7 +240,7 @@ sf data360 segment publish -o <org> --name <SEGMENT_DEVELOPER_NAME> 2>/dev/null
 
 ### Example:
 ```bash
-sf data360 segment publish -o phil_master_sdo --name High_Intent_Web_Visitors 2>/dev/null
+sf data360 segment publish -o <org> --name High_Intent_Web_Visitors 2>/dev/null
 # Output: "Segment publish started."
 ```
 
@@ -304,9 +304,9 @@ Data Cloud names the DE in Marketing Cloud using this pattern:
 {Segment Display Name}_{Activation Name (truncated)}_{SegmentId}_{ActivationId}_{Subject Initial}
 ```
 
-Example:
+Example (IDs are illustrative — yours differ):
 ```
-Enterprise Decision Makers_pk_test_activati_1sgg70000006MSTAA2_85Rg70000002VyzEAE_I
+Enterprise Decision Makers_<activation-name-trunc>_<segmentId>_<activationId>_I
 ```
 
 Where:
@@ -349,31 +349,34 @@ sf data360 segment publish -o <org> --name My_Segment_Developer_Name 2>/dev/null
 - **contactPointsConfig (Email) via API**: The SSOT API silently strips `contactPointsConfig` when creating activations — you pass it but the GET response shows `contactPoints: []`. To include email in the DE, **create the activation via Data Cloud UI instead**. UI-created activations DO get email (EmailAddress field + IsSendable=true).
 
 ### MC Data Extension Details (when it arrives):
-- **CustomerKey format**: `{SegmentId}_{ActivationId}` (e.g., `1sgg70000006MQrAAM_85Rg70000002YK9EAM`)
+- **CustomerKey format**: `{SegmentId}_{ActivationId}` (both are `1sg…`/`85R…`-style Data Cloud IDs — org-specific)
 - **Fields (UI-created with email)**: Id, SubscriberKey, EmailAddress
 - **Fields (API-created without email)**: Id only (just the Individual ssot__Id__c)
 - **IsSendable**: `true` (for UI-created activations with email)
-- **Folder**: Created inside the activation's named folder under Data Cloud parent folder (716415)
+- **Folder**: Created inside the activation's named folder under the Data Cloud parent folder (the parent folder ID is org-specific — find it in MC's Shared Data Extensions tree)
 
 ---
 
-## Example: Key IDs (reference org)
+## The IDs you need — and where they live
 
-> ⚠️ **These are examples from a reference org.** Your org will have different values.
-> Use the discovery commands in Steps 1-2 to find yours.
+This path needs several org-specific IDs. Only the two DMO names are constant across orgs;
+everything else is **org-state**. Discover each with the command shown, then record it in
+`org-state/<alias>.md` (never paste another org's values here).
 
-```
-Org Alias:                    phil_master_sdo
-DataConConfigurationId:       7M4g7000001G7EfCAK      (7M4 prefix — find via Step 1 verification)
-DataSpaceId:                  0vhg70000002SZhAAM      (0vh prefix — query DataSpace sObject)
-Activation Target Name:       pk_test_mc              (your choice from Step 2)
-Activation Target ID:         85Ug70000023IAXEA2      (returned from Step 2 creation)
-MC Connection (SSOT):         1WMg70000002O33GAE      (1WM prefix — query ssot connections)
-MC Business Unit (MedVet):    523019897               (selected during Step 1 UI wizard)
-MktDataConnection ID:         9cgg70000004NHNAA2      (⚠️ DO NOT use for DataConConfigurationId!)
-Individual DMO:               ssot__Individual__dlm   (standard — same in all orgs)
-Account DMO:                  ssot__Account__dlm      (standard — same in all orgs)
-```
+| Value | Prefix | How to discover | Constant? |
+|-------|--------|-----------------|-----------|
+| `DataConConfigurationId` | `7M4` | Step 1 verification query (`ActivationTarget.DataConConfigurationId`) | No — org-state |
+| `DataSpaceId` | `0vh` | `sf data query -q "SELECT Id, DeveloperName FROM DataSpace" -o <org>` | No — org-state |
+| Activation Target name + ID | `85U` | Your choice (name) / returned by Step 2 create (ID) | No — org-state |
+| MC Connection (SSOT) | `1WM` | `/ssot/connections/<id>?connectorType=SalesforceMarketingCloud` | No — org-state |
+| MC Business Unit (MID) | numeric | selected during Step 1 UI wizard | No — org-state |
+| MktDataConnection ID | `9cg` | ⚠️ **DO NOT use for `DataConConfigurationId`** — wrong record, activations fail | No — org-state |
+| Individual DMO | — | `ssot__Individual__dlm` | ✅ standard, all orgs |
+| Account DMO | — | `ssot__Account__dlm` | ✅ standard, all orgs |
+
+> ⚠️ The single most common failure on this path is using the `9cg` MktDataConnection ID where
+> the `7M4` `DataConConfigurationId` is required. They look interchangeable; they are not. See the
+> "What We Learned" gotchas below.
 
 ---
 
@@ -431,13 +434,13 @@ sf api request rest "/services/data/v64.0/ssot/activations" -o <org> 2>/dev/null
 
 ---
 
-## Proven End-to-End Results (2026-06-30)
+## End-to-End Behavior (what to expect)
 
 ### What works:
-1. **Create Segment → Create Activation → Publish → DE lands in MC** ✅
-2. **Activation audience table populated** (4,252 rows for 213-member segment — includes duplicates from audience materialization)
+1. **Create Segment → Create Activation → Publish → DE lands in MC** — the full chain succeeds
+2. **Activation audience table populated** — expect *more* rows than segment members (audience materialization includes duplicates), so a row count higher than `lastSegmentMemberCount` is normal, not a bug
 3. **DE is IsSendable=true** when created via UI with email
-4. **Real email data flows** (e.g., `paul.harris6@luminaillcge.com`)
+4. **Real email data flows** — populated `EmailAddress` values from ContactPointEmail appear in the DE
 5. **Full refresh cycle**: ~5-8 minutes from publish to activation SUCCESS on DC side
 6. **MC lag**: DE appears 2-8+ hours after DC activation shows SUCCESS
 
@@ -456,3 +459,35 @@ sf api request rest "/services/data/v64.0/ssot/activations" -o <org> 2>/dev/null
 - `queryPath` field in contactPointsConfig → "Unrecognized field"
 - `fieldConfig` in contactPointsConfig → "Unrecognized field"
 - Only `"type": "EMAIL"` is accepted, but the email config is ignored
+
+---
+
+## What We Learned (hard-won gotchas)
+
+### MC Connect ≠ MC Engagement Connector
+These are two different products and confusing them wastes hours:
+- **MC Connect** (the `et4ae5` managed package): syncs CRM records to/from Marketing Cloud. **NOT** for Data Cloud.
+- **MC Engagement Connector**: the Data Cloud-native connection for publishing segments to MC as Data Extensions. **This is the one this guide uses.**
+
+### Correct vs wrong setup URLs (Step 1)
+The MC Engagement connector setup is reached via **Data Cloud Setup → Marketing (expand the section) → Marketing Cloud Engagement**. These guessed URLs do **not** work (don't waste time on them):
+- `/lightning/setup/CdpActivationTarget/home` → page not found
+- `/lightning/setup/MarketingCloudConnect/home` → page not found (also the wrong concept — that's MC Connect)
+
+### Target creation: sObject API works, SSOT API does not
+- **SSOT API** (`POST /ssot/activation-targets`): fails with `"Required Marketing Cloud Connector Details are not present"`.
+- **sObject API** (`POST /sobjects/ActivationTarget`): works **if** you supply the correct `DataConConfigurationId` (`7M4` prefix, NOT the `9cg` MktDataConnection ID).
+- The `AudienceHistoryDmoName` / `AudienceLatestDmoName` fields are **read-only** — they auto-populate when the first activation is created, so don't set them at target-creation time.
+
+### Field-name discovery for the activation payload
+The activation API's required subject field is `activationTargetSubjectConfig` (not `subjectConfig`, `subjects`, or the ~30 other plausible names). The reliable way to reverse-engineer any activation field structure: create one activation through the **UI**, then GET `/ssot/activations/{name}` and copy the exact shape from the response.
+
+### Verifying the MC connection is healthy
+```bash
+# businessUnitsToDataSpaces must NOT be empty — that's the signal the OAuth handshake completed:
+sf api request rest "/services/data/v64.0/ssot/connections/<CONNECTION_ID>?connectorType=SalesforceMarketingCloud" -o <org> 2>/dev/null
+# Expected: "businessUnitsToDataSpaces": [{"businessUnitName": "sfmc_<MID>", "dataSpaceName": "<dataspaceName>"}]
+```
+
+### If the activation target gets deleted
+Recreate it programmatically via the sObject API (Step 2) — you do **not** need the UI again, as long as the MC Connection (Step 1) still exists and you still have the `7M4` `DataConConfigurationId`.
