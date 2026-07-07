@@ -1,39 +1,36 @@
 # Setup Guides — Platform Configuration Playbooks
 
+> ⚠️ **MIGRATION IN PROGRESS (durability reorg).** These guides are being split into durable, org-agnostic **`guides/**`** (procedure — no org IDs) + reusable **`reference/**`** (schemas, API access) zones. Per-org state now lives in **`org-state/<alias>.md`**. See `guides/README.md` for the zone model. Files already moved out of this folder are linked at their new homes below.
+
 > **Purpose**: Step-by-step guides for connecting each platform to the SE Demo Autopilot system.
 > Each guide is written so that someone with a fresh SDO org can follow it end-to-end.
 
 ---
 
-## Getting Started
+## Already relocated (durability reorg)
 
-| Guide | Status | Description |
-|-------|--------|-------------|
-| [salesforce-cli-setup.md](salesforce-cli-setup.md) | ✅ Fully working | Install SF CLI + authenticate to your SDO org |
+| Guide | New home |
+|-------|----------|
+| Salesforce CLI setup | [`guides/00-prerequisites/salesforce-cli-setup.md`](../guides/00-prerequisites/salesforce-cli-setup.md) |
+| New SDO onboarding | [`guides/00-prerequisites/new-sdo-onboarding.md`](../guides/00-prerequisites/new-sdo-onboarding.md) |
+| Salesforce docs retrieval | [`guides/00-prerequisites/salesforce-docs-retrieval.md`](../guides/00-prerequisites/salesforce-docs-retrieval.md) |
+| Marketing Cloud REST API | [`reference/mc-api-access.md`](../reference/mc-api-access.md) |
 
-## Configured Platforms
+## Still here (relocate in later reorg phases)
 
-| Platform | Guide | Status | Manual Steps |
-|----------|-------|--------|--------------|
-| Data Cloud | [data-cloud.md](data-cloud.md) | ✅ Fully working | 1 (data stream sync) |
-| Identity Resolution | [identity-resolution.md](identity-resolution.md) | ✅ Fully working | 0 (fully programmatic) |
-| Calculated Insights | [calculated-insights.md](calculated-insights.md) | ✅ Fully working | 0 (fully programmatic) |
-| Data Cloud → Marketing Cloud | [data-cloud-to-marketing-cloud.md](data-cloud-to-marketing-cloud.md) | ✅ Fully working | 1 (MC Connection OAuth) |
-| Marketing Cloud REST API | [marketing-cloud-api.md](marketing-cloud-api.md) | ✅ Fully working | 0 (API credentials only) |
-| Marketing Cloud Advanced | [marketing-cloud-advanced.md](marketing-cloud-advanced.md) | 🟡 Licenses active, configuring | 1 (license request via Slack) — all other steps automated via CLI + browser |
+| Platform | Guide | Manual Steps |
+|----------|-------|--------------|
+| Data Cloud | [data-cloud.md](data-cloud.md) | 1 (data stream sync) |
+| Identity Resolution | [identity-resolution.md](identity-resolution.md) | 0 (fully programmatic) |
+| Calculated Insights | [calculated-insights.md](calculated-insights.md) | 0 (fully programmatic) |
+| Data Cloud → Marketing Cloud | [data-cloud-to-marketing-cloud.md](data-cloud-to-marketing-cloud.md) | 1 (MC Connection OAuth) |
+| Marketing Cloud Advanced | [marketing-cloud-advanced.md](marketing-cloud-advanced.md) | 1 (license request via Slack) |
+| Marketing Cloud Engagement+ | [marketing-cloud-engagement-plus.md](marketing-cloud-engagement-plus.md) | 2 (MC OAuth, Marketing Performance install) |
+| MCA official-guide reference | [mca-official-guide-reference.md](mca-official-guide-reference.md) | — |
+| Q-Brix baseline audit | [qbrix-baseline.md](qbrix-baseline.md) | — |
+| MCP Servers | [mcp-setup/README.md](mcp-setup/README.md) | — |
 
-## Agent Tooling
-
-| Tool | Guide | Status | Notes |
-|------|-------|--------|-------|
-| **MCP Servers** | [mcp-setup/README.md](mcp-setup/README.md) | ✅ Fully working | Salesforce DX MCP (local) ✅, MCE MCP (hosted) ✅, Data 360 (hosted) — skipped |
-| **Salesforce Docs Retrieval** | [salesforce-docs-retrieval.md](salesforce-docs-retrieval.md) | ✅ Fully working | READ THIS before fetching any SF documentation — article IDs are NOT guessable |
-
-## Pending Platforms
-
-| Platform | Guide | Status |
-|----------|-------|--------|
-| *(next platform)* | TBD | Not started |
+> **Status column removed on purpose.** A guide says *how* to do something; whether it's done *in a given org* is recorded (and re-verified) in `org-state/<alias>.md`, not here.
 
 ---
 

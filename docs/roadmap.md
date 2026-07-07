@@ -16,7 +16,7 @@ Every Marketing Cloud API capability needed for demo generation has been tested 
 
 | Capability | Status | Guide |
 |-----------|--------|-------|
-| Journey Builder (CRUD + Publish) | Done | `docs/mc-journey-api-guide.md` |
+| Journey Builder (CRUD + Publish) | Done | `reference/mc-journey-api.md` |
 | Content Builder Emails | Done | `docs/mc-email-and-content-guide.md` |
 | Content Blocks (reusable) | Done | Same as above |
 | Image Upload | Done | Same as above |

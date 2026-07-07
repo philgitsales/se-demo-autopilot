@@ -77,7 +77,7 @@ SOAP:  https://<SUBDOMAIN>.soap.marketingcloudapis.com/Service.asmx
 
 | Asset | API | Guide |
 |-------|-----|-------|
-| Journeys | REST `/interaction/v1/interactions` | `docs/mc-journey-api-guide.md` |
+| Journeys | REST `/interaction/v1/interactions` | `reference/mc-journey-api.md` |
 | Emails | REST `/asset/v1/content/assets` | `docs/mc-email-and-content-guide.md` |
 | Content Blocks | REST `/asset/v1/content/assets` | Same as above |
 | Data Extensions | SOAP `DataExtension` object | Same as above |
@@ -94,11 +94,11 @@ SOAP:  https://<SUBDOMAIN>.soap.marketingcloudapis.com/Service.asmx
 > Use the "Discovering Key IDs" section above to find yours.
 
 ```
-MC Subdomain:                 mcmn8m8yvnsgn6fnl3jft2xmc6s4
-All Subscribers List:         466907
-Root Content Builder Folder:  466941
-Claude Demo Assets Folder:    716404
-Tracking DE GUID:             6B0A9921-BA6D-4BCB-8FB9-03A9EDBC8816
+MC Subdomain:                 <your-mc-subdomain>   (current org's value lives in org-state/<alias>.md)
+All Subscribers List:         466907                (example — yours will differ)
+Root Content Builder Folder:  466941                (example — yours will differ)
+Claude Demo Assets Folder:    716404                (example — yours will differ)
+Tracking DE GUID:             6B0A9921-BA6D-4BCB-8FB9-03A9EDBC8816   (example — yours will differ)
 ```
 
 ---

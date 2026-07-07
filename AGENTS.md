@@ -238,5 +238,5 @@ cp -R /tmp/sf-skills/skills/* skills/
 | `AGENTS.md` | This file — skill inventory & how to use them |
 | `data-cloud-setup/README.md` | Data Cloud status, findings, IDs |
 | `data-cloud-setup/blockers-and-next-steps.md` | Pickup guide for each session |
-| `docs/mc-journey-api-guide.md` | Marketing Cloud Journey Builder API |
+| `reference/mc-journey-api.md` | Marketing Cloud Journey Builder API |
 | `docs/mc-email-and-content-guide.md` | MC emails, DEs, sends, events, automations |

@@ -13,7 +13,7 @@ python3 skills/platform-docs-get/scripts/extract_help_salesforce.py \
   --url "<URL>" --stealth --pretty
 ```
 
-See `setup-guides/salesforce-docs-retrieval.md` for the full retrieval workflow and known-good entry points.
+See `guides/00-prerequisites/salesforce-docs-retrieval.md` for the full retrieval workflow and known-good entry points.
 
 ---
 

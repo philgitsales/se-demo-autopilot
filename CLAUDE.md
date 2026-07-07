@@ -87,7 +87,7 @@ If all execution methods fail and you don't know why:
    python3 skills/platform-docs-get/scripts/extract_help_salesforce.py --url "<URL>" --stealth --pretty
    python3 skills/platform-docs-get/scripts/extract_salesforce_doc.py --url "<URL>" --stealth --pretty
    ```
-   Article IDs are NOT guessable — read `setup-guides/salesforce-docs-retrieval.md` for navigation.
+   Article IDs are NOT guessable — read `guides/00-prerequisites/salesforce-docs-retrieval.md` for navigation.
 3. Search Slack (`slack_search_public_and_private`). Key channels: `#help-sell-mc-next`, `#help-csg-marketingcloud-next`
 
 ### Step 4: Still stuck — ask the human
@@ -141,11 +141,11 @@ Update the workstream file when you make progress.
 |---|---|
 | Active work (current step) | `docs/workstreams/` |
 | Roadmap & status | `docs/roadmap.md` |
-| System architecture | `docs/architecture.md` |
-| Journey Builder API | `docs/mc-journey-api-guide.md` |
+| System architecture | `reference/architecture.md` |
+| Journey Builder API | `reference/mc-journey-api.md` |
 | Emails, DEs, sends, automations | `docs/mc-email-and-content-guide.md` |
 | DC → MC activation | `setup-guides/data-cloud-to-marketing-cloud.md` |
-| MC API auth & key IDs | `setup-guides/marketing-cloud-api.md` |
+| MC API auth & key IDs | `reference/mc-api-access.md` |
 | All platform setup guides | `setup-guides/README.md` |
 | Data Cloud CLI commands | `SKILLS.md` |
 | All installed SF skills | `AGENTS.md` |

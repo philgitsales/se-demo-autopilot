@@ -89,10 +89,10 @@ sf config set target-org my_sdo
 All SF CLI commands in this project use the `-o` flag to target a specific org:
 
 ```bash
-sf api request rest "/services/data/v64.0/ssot/segments" -o phil_master_sdo
+sf api request rest "/services/data/v64.0/ssot/segments" -o <your-alias>
 ```
 
-The alias `phil_master_sdo` was created during the `sf org login web` step above.
+The alias `<your-alias>` (e.g. `my_sdo`) is the one you created during the `sf org login web` step above. The current org's actual alias is recorded in `CLAUDE.md`'s Environment table and in `org-state/<alias>.md`.
 
 ---
 
@@ -109,13 +109,20 @@ The CLI stores auth tokens in your home directory:
 
 ---
 
-## Key IDs (phil_master_sdo)
+## Capture your org's identity (record it in org-state, not here)
 
-| Item | Value | Notes |
-|------|-------|-------|
-| Org Alias | `phil_master_sdo` | Used with `-o` flag |
-| Instance URL | (check with `sf org display -o phil_master_sdo`) | Your org's My Domain URL |
-| Username | (check with `sf org display -o phil_master_sdo`) | Your SDO login |
+After login, capture the org's identity and record it in `org-state/<alias>.md` (never hard-code it into this guide):
+
+```bash
+sf org display -o <your-alias>    # → Org ID, Instance URL, Username
+```
+
+| Item | How to get it |
+|------|---------------|
+| Org Alias | the `--alias` you chose in Step 2 |
+| Org ID | `sf org display -o <your-alias>` |
+| Instance URL | `sf org display -o <your-alias>` (your org's My Domain URL) |
+| Username | `sf org display -o <your-alias>` |
 
 ---
 

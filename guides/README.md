@@ -7,7 +7,7 @@
 ## The rule for this zone
 
 A `guides/**` file **MUST NOT** contain:
-- a bare org alias (`phil_master_sdo`, `qbrix_sdo`, …)
+- a bare concrete org alias (the real `*_sdo` names on the lint deny-list in `scripts/lint-guides.sh` — use `<org>` instead)
 - an Org ID, instance host (`storm-*`), or any created-object record ID (`00D…`, `0vh…`, `1ir…`, `1WM…`, `9cg…`, `7M4…`, `3kh…`)
 - a live profile / member / row **count** (e.g. "501 profiles")
 - a `✅`/completion marker in a status header, or a "FULLY WORKING in `<org>`" banner

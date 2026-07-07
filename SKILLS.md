@@ -422,7 +422,7 @@ Data Space: default
 
 See `data-cloud-setup/README.md` for full IDs, segment definitions, and activation target details.
 See `CLAUDE.md` for Marketing Cloud API details and connection info.
-See `docs/mc-journey-api-guide.md` and `docs/mc-email-and-content-guide.md` for MC API specifics.
+See `reference/mc-journey-api.md` and `docs/mc-email-and-content-guide.md` for MC API specifics.
 
 ---
 
