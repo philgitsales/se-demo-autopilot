@@ -1,3 +1,5 @@
+> ⚠️ HISTORICAL — org `phil_master_sdo` (EXPIRED 2026-06-18). NOT current truth. Procedure has moved to `guides/data-cloud/data-cloud-to-marketing-cloud.md`; this file is frozen state kept for reference only. Do NOT copy IDs, counts, or statuses from here.
+
 # Data Cloud → Marketing Cloud Activation — Complete Workflow
 
 > **Last Updated**: 2026-06-27

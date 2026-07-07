@@ -1,3 +1,5 @@
+> ⚠️ HISTORICAL — org `phil_master_sdo` (EXPIRED 2026-06-18). NOT current truth. Procedure has moved to `guides/data-cloud/**`; this file is frozen state kept for reference only. Do NOT copy IDs, counts, or statuses from here. (The "2,126 profiles / ruleset Main" figures below are phil_master's — the current org's live state is in `org-state/qbrix_sdo.md`.)
+
 # Data Cloud Setup — Status & Findings
 
 > **Last Updated**: 2026-06-29
