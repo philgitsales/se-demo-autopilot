@@ -1,0 +1,48 @@
+{
+  "name": "Individual_360_Personalization",
+  "label": "Individual 360 Personalization",
+  "description": "MCE+ Step 7 personalization data graph: unified individual (IND1 email+phone ruleset) enriched with unified email and phone contact points for Flow decisioning.",
+  "type": "NONE",
+  "primaryObjectName": "UnifiedssotIndividualInd1__dlm",
+  "dataspaceName": "default",
+  "sourceObject": {
+    "name": "UnifiedssotIndividualInd1__dlm",
+    "type": "derived",
+    "recencyCriteria": [],
+    "path": [],
+    "jsonPath": "$",
+    "fields": [
+      { "isKeyColumn": true,  "sourceFieldName": "ssot__Id__c",        "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+      { "isKeyColumn": false, "sourceFieldName": "ssot__FirstName__c", "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+      { "isKeyColumn": false, "sourceFieldName": "ssot__LastName__c",  "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" }
+    ],
+    "relatedObjects": [
+      {
+        "name": "UnifiedssotContactPointEmailInd1__dlm",
+        "type": "derived",
+        "recencyCriteria": [],
+        "path": [ { "fieldName": "ssot__PartyId__c", "parentFieldName": "ssot__Id__c" } ],
+        "jsonPath": "$.UnifiedssotContactPointEmailInd1__dlm",
+        "fields": [
+          { "isKeyColumn": true,  "sourceFieldName": "ssot__Id__c",           "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+          { "isKeyColumn": false, "sourceFieldName": "ssot__PartyId__c",       "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+          { "isKeyColumn": false, "sourceFieldName": "ssot__EmailAddress__c",  "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" }
+        ],
+        "relatedObjects": []
+      },
+      {
+        "name": "UnifiedssotContactPointPhoneInd1__dlm",
+        "type": "derived",
+        "recencyCriteria": [],
+        "path": [ { "fieldName": "ssot__PartyId__c", "parentFieldName": "ssot__Id__c" } ],
+        "jsonPath": "$.UnifiedssotContactPointPhoneInd1__dlm",
+        "fields": [
+          { "isKeyColumn": true,  "sourceFieldName": "ssot__Id__c",                    "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+          { "isKeyColumn": false, "sourceFieldName": "ssot__PartyId__c",                "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+          { "isKeyColumn": false, "sourceFieldName": "ssot__TelephoneNumber__c",        "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" }
+        ],
+        "relatedObjects": []
+      }
+    ]
+  }
+}

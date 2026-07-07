@@ -4,13 +4,15 @@
 |---|---|
 | Guide (being written) | `setup-guides/marketing-cloud-engagement-plus.md` |
 | Source guide | Winter '26 MCE+ Setup Guide (Slack `F09BLQQ71FB`) |
-| Current Step | **Step 7 (Data Graph for Personalization) — IN PROGRESS**. Steps 1–4 & 6 DONE. Step 5 = 1 human Install click pending. 🚩 Open issue: no MC data streams (see guide) |
+| Current Step | **Steps 1–4, 6, 7 DONE.** Only Step 5 remains = 1 human Install click. 🚩 Open issue: no MC data streams (see guide) |
 | Status | In Progress — started 2026-07-06 |
-| Last Updated | 2026-07-06 |
+| Last Updated | 2026-07-07 |
 | Scope | Required Steps 1–7 only (optional features deferred to a later workstream) |
 
-> **⏸️ RESUME HERE:** On **Step 7 — Create Data Graph for Personalization**. Test REST/metadata creation first (Data Graph on Unified Individual + Contact Point Email/Phone + engagement objects); may be UI-only.
+> **⏸️ RESUME HERE:** Only **Step 5 (Marketing Performance)** left — one human **Install** click (billing-impacting; button unresponsive to automation). All other required steps done.
+> **Step 7 (Data Graph) ✅ DONE 2026-07-07 — fully programmatic via CLI** (`sf data360 data-graph create`). Created `Individual_360_Personalization` (`0g7Ka000000GoynIAC`), status `ready`, verified. Def at `data-cloud-setup/data-graph-individual-360.json`. Rooted on IND1 unified individual — see identity-model concern below.
 > **Plan (user decision 2026-07-06):** Finish MCE+ (Steps 5 & 7) → **then** do MCA setup as its own workstream. Reorder only if MCA forces a rework. Fresh-SDO best order for next dev round: DC + MCA to completion/verification FIRST, then MCE+.
+> **✅ SEQUENCING CONFIRMED (colleagues, 2026-07-07):** Correct order is **MCA fully set up FIRST, THEN MCE+ integrated into MCA's existing Data Graph + IDR** — not parallel objects. **We built this backwards** (MCE+ identity/graph before MCA verified). OK for this demo, but Step 6 ruleset + Step 7 graph may need to be folded into MCA's canonical objects during the MCA audit. Documented in setup guide's "Recommended Sequencing" section. Next: run Step 5, then kick off MCA audit.
 > **Also pending:** Step 5's single human **Install** click on the Marketing Performance page (billing-impacting; button unresponsive to automation).
 > **🚩 Open issue to revisit:** connection fully configured but **0 Marketing Cloud data streams** flowing — see the 🚩 KNOWN ISSUE section in the setup guide.
 > **⚠️ Open architectural concern:** MCA-vs-MCE+ identity model (shared vs. separate IR ruleset/graph) + sequencing — see Notes 2026-07-06. Resolve during MCA setup.
@@ -48,8 +50,12 @@ Supersedes the "Phase 5" framing in `qbrix-audit.md`. Rather than just creating 
   - All prerequisites `Completed` on `qbrix_sdo`: MCE data-stream bundles pre-deployed by Q-Brix, Tableau Next perm set already assigned (Step 1). Remaining = one **Install** click (warns it consumes Data Cloud credits, 3–5 min async). Automation clicks were unresponsive to the button (same friction as Step 3 Manage) → handed to human. **Awaiting human Install click + completion confirmation.**
 - [x] **Step 6 — Create IR Ruleset "MC Subscriber Key"** ✅ FULLY PROGRAMMATIC (REST)
   - Created `MC Subscriber Key` (`1irKa0000008Pw5IAE`) via `POST /ssot/identity-resolutions` — match on `ssot__PartyIdentification__dlm.ssot__IdentificationNumber__c` (exact) + nested `partyIdentificationInfo.partyName`. Auto-published + job `IN_PROGRESS`. Coexists with `IND1` (email/phone). ⚠️ resolves 0 profiles for now (PartyIdentification DMO empty — tied to the known MC-data-flow issue). Full POST body + schema gotchas in setup guide.
-- [ ] **Step 7 — Create Data Graph for Personalization**
-  - Data Graph on Unified Individual (+ Contact Point Email/Phone, engagement objects). Needed for Flow personalization/decisioning.
+- [x] **Step 7 — Create Data Graph for Personalization** ✅ FULLY PROGRAMMATIC (CLI, 2026-07-07)
+  - Created `Individual_360_Personalization` (`0g7Ka000000GoynIAC`) via `sf data360 data-graph create -o qbrix_sdo -f data-cloud-setup/data-graph-individual-360.json`. `status: ready` first try. Rooted on `UnifiedssotIndividualInd1__dlm` (501) + unified Email/Phone contact points (join `ssot__PartyId__c` → `ssot__Id__c`). Verified via `get` + SQL joins (email 501/501, phone 521).
+  - **Disproved "may be UI-only" hypothesis** — data graphs ARE CLI-creatable. Full payload schema + gotchas captured in setup guide Step 7.
+  - **Repo template is broken** (`skills/data360-orchestrate/assets/definitions/data-graph.template.json`): wrong keys (`developerName`/`displayName` vs `name`/`label`), wrong field shape (`{name}` vs `{sourceFieldName, isKeyColumn, dataType, isProjected, ...}`), missing `type`/`primaryObjectName`/`dataspaceName`, no relationship modeling. Fixed the template + added a working example alongside it.
+  - **v2 deferred:** engagement DMOs (`ssot__EmailEngagement__dlm` 6,243 rows, `ssot__MessageEngagement__dlm` 12,247 — NOT empty, corrects the stale "0 engagement" note) need a bridge-hop through `UnifiedLinkssotIndividualInd1__dlm` to attach to the unified root; their `IndividualId` only joins to the source individual.
+  - ⚠️ Rooted on **IND1** (email/phone) unified individual, not the **MC Subscriber Key** ruleset's `UnifiedIndividual__dlm` (Step 6). If MCA setup changes the canonical identity, this graph's root may need to change — ties to the architectural concern below.
 
 ### Optional (deferred — not in this workstream's scope)
 Scoring Rules, Einstein/Agentforce topics, Einstein Segment Creation, Send Time Optimization, Company Address, Digital Wallet Q-Brix.
@@ -66,7 +72,7 @@ Scoring Rules, Einstein/Agentforce topics, Einstein Segment Creation, Send Time 
 | 4 | ✅ pre-done by Q-Brix | data space `default` + 12/13 kits deployed; install is UI-only if ever needed |
 | 5 | ⚠️ 1 UI click | prereqs pre-done (streams + perm set); Install button UI-only + unresponsive to automation → human clicks it |
 | 6 | ✅ REST (fully programmatic) | `POST /ssot/identity-resolutions`; auto-publishes; needs `partyIdentificationInfo.partyName` |
-| 7 | TBD | |
+| 7 | ✅ CLI (fully programmatic) | `sf data360 data-graph create -o <org> -f <def.json>`; status `ready` first try; repo template was broken (see guide Step 7 for real payload schema) |
 
 ---
 

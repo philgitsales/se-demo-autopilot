@@ -15,6 +15,21 @@
 
 ---
 
+## ⚠️ Recommended Sequencing — do MCA FIRST, then MCE+ (learned 2026-07-07)
+
+**The correct order is: fully set up Marketing Cloud Advanced (MCA) first, THEN install MCE+ and integrate it into MCA's existing Data Graph and Identity Resolution — not the other way around.** (Confirmed by colleagues 2026-07-07.)
+
+**We built this org backwards** — Data Cloud → MCE+ (including the Step 6 IR ruleset and Step 7 Data Graph) *before* MCA was verified complete. That's acceptable for the current demo, but it's why we have an open **identity-model fragmentation** concern (two unified-individual DMOs, two rulesets — see below and the workstream Notes). MCE+ should have *added its match keys and related objects into MCA's canonical graph + IDR*, not stood up parallel ones.
+
+**For a fresh SDO / next dev round, the intended order is:**
+1. **Data Cloud** to completion & verification (streams run, DMOs populated).
+2. **MCA** fully set up & verified — this establishes the **canonical** Identity Resolution ruleset and Data Graph.
+3. **MCE+** installed and integrated *into* MCA's existing graph + IDR (add subscriber-key match rule to MCA's ruleset; add MC engagement relateds to MCA's graph) — rather than creating separate MCE+-specific identity objects.
+
+**Consequence for this org:** the Step 6 ruleset (`MC Subscriber Key`) and Step 7 Data Graph (`Individual_360_Personalization`, rooted on the IND1 email/phone unified individual) may need to be **folded into MCA's canonical objects** during the MCA workstream. Treat them as provisional until the MCA audit settles the canonical identity model.
+
+---
+
 ## 🚩 KNOWN ISSUE — Connection configured, but NO Marketing Cloud data streams exist (open, 2026-07-06)
 
 **Symptom:** After completing Step 3 (connection + ingestion BU + data-space mapping ALL confirmed via API) AND Step 4/5 showing "Create Data Streams for MCE = Completed," Data Cloud still shows **72 data streams, all `SalesforceDotCom`/`IngestApi` (CRM) — ZERO from the Marketing Cloud / ExactTarget connector.** No MCE engagement data is flowing.
@@ -298,13 +313,38 @@ sf api request rest "/services/data/v64.0/ssot/identity-resolutions/1irKa0000008
 
 ---
 
-### Step 7 — Create Data Graph for Personalization  🔲
+### Step 7 — Create Data Graph for Personalization  ✅ FULLY PROGRAMMATIC (CLI, 2026-07-07)
 
-Guide: Setup → "Reporting and Optimization" → Customer Engagement → Configure Basic Personalization → **Go to Data Graphs** → Start From Scratch → Name "Marketing Content Personalization", Primary DMO = **Unified Individual** → add fields → add related objects (Unified Link Individual → Individual, Contact Point Email [Email Address], Contact Point Phone [Telephone Number], optionally Email/Message Engagement, Marketing Journey Activity Run) → **Save and Build** (Daily/Weekly refresh). Then back to Customer Engagement → check **Configure Basic Personalization** → select the new Data Graph.
+Guide (UI path, for reference): Setup → "Reporting and Optimization" → Customer Engagement → Configure Basic Personalization → **Go to Data Graphs** → Start From Scratch → Name "Marketing Content Personalization", Primary DMO = **Unified Individual** → add fields → add related objects (Unified Link Individual → Individual, Contact Point Email [Email Address], Contact Point Phone [Telephone Number], optionally Email/Message Engagement, Marketing Journey Activity Run) → **Save and Build** (Daily/Weekly refresh). Then back to Customer Engagement → check **Configure Basic Personalization** → select the new Data Graph.
 
-**Programmatic hypothesis:** Test Data Graph creation via metadata/REST. May be UI-only.
+**What we actually did — NOT UI-only. `sf data360 data-graph create` works.**
 
-**What we actually did:** _(to be filled in)_
+```bash
+sf data360 data-graph create -o qbrix_sdo -f data-cloud-setup/data-graph-individual-360.json --json
+```
+
+Created graph **`Individual_360_Personalization`** (`0g7Ka000000GoynIAC`), returned `status: "ready"` on the first try. Rooted on `UnifiedssotIndividualInd1__dlm` (501 profiles) with two unified contact-point relateds (Email, Phone). Definition file: `data-cloud-setup/data-graph-individual-360.json`.
+
+**Verified:**
+- `sf data360 data-graph get -o qbrix_sdo -n Individual_360_Personalization --json` → `status: ready`, both relationships intact (join `ssot__PartyId__c` → `ssot__Id__c`).
+- Underlying joins resolve with data (SQL): email edge **501/501**, phone edge **521** rows across 501 individuals.
+
+**⚠️ CRITICAL payload gotchas (the repo template `skills/data360-orchestrate/assets/definitions/data-graph.template.json` is a BROKEN stub — do not use it as-is):**
+| Wrong (old template) | Correct (real `POST /ssot/data-graphs` body) |
+|---|---|
+| `developerName` + `displayName` | `name` + `label` |
+| _(missing)_ | `type` (e.g. `"NONE"`), `primaryObjectName` (= root DMO), `dataspaceName: "default"` |
+| field = `{"name": "ssot__Id__c"}` | field = `{"isKeyColumn", "sourceFieldName", "dataType", "isProjected", "keyQualifierName", "usageTag"}` |
+| relatedObjects: `[]` (no join model) | each related node: `type` + `path: [{"fieldName","parentFieldName"}]` + `jsonPath` |
+- `dataspaceName` (camelCase, lowercase `s`) in the graph body — NOT `dataSpaceName` like the activation payload uses.
+- Every node needs `type` ∈ {`derived`,`bridge`,`standard`,`custom`,`calculated`}; a missing `type` makes create *succeed but silently fail to build*. `derived` = unified DMO, `bridge` = unified-link DMO, `calculated` = CI.
+- `create --help` shows NO flags (oclif help stripped). Real flags come from the shared base: `-o` (required), `-f` (JSON file), `--api-version` (default 66.0). Authoritative flag docs: `sf data360 man data-graph create`.
+
+**⚠️ Engagement not yet in the graph (v2):** `ssot__EmailEngagement__dlm` (6,243 rows) and `ssot__MessageEngagement__dlm` (12,247 rows) DO have data — this **corrects the "0 MC engagement" assumption** elsewhere in this guide. But their `ssot__IndividualId__c` joins to the **source** individual (`ssot__Individual__dlm`), NOT the unified root — proven 6,243/6,243 to source, 0/6,243 to unified. To attach them to a unified-rooted graph you must bridge-hop through `UnifiedLinkssotIndividualInd1__dlm` (`SourceRecordId__c` → `UnifiedRecordId__c` → unified `ssot__Id__c`, chain verified 6,243/6,243). Deferred to a v2 graph revision.
+
+**Retrieval commands have a plugin gap (documented, hard-stopped):** `data-graph data` returns `400 "No request param provided"` and `data-graph data-by-id` only exposes `--name` while its endpoint needs two path params (`:dataGraphEntityName/:id`) — no way to pass the id. Use `get` + `metadata` for structure, and `query sql` joins to verify data resolution, until the plugin fixes these.
+
+**⚠️ Identity-model note (ties to the open architectural concern):** this graph is rooted on the `IND1` (email/phone) unified individual, NOT the `MC Subscriber Key` ruleset's `UnifiedIndividual__dlm` (521 profiles, Step 6). If the canonical identity model changes during MCA setup, this graph's root may need to change too. See workstream Notes 2026-07-06.
 
 ---
 
@@ -318,7 +358,7 @@ Guide: Setup → "Reporting and Optimization" → Customer Engagement → Config
 | 4 Data Kits | ✅ pre-done by Q-Brix | UI-only if ever needed (no CLI install verb) | data space `default` confirmed, MC enabled, 12/13 kits deployed; Email kit has cosmetic "Update Available" |
 | 5 Marketing Performance | ⚠️ 1 UI click | prereqs pre-done (streams + perm set); Install button is UI-only & unresponsive to automation | human clicks Install (credit-consuming); 3–5 min async |
 | 6 IR "MC Subscriber Key" | ✅ Yes — REST | `POST /ssot/identity-resolutions` | fully programmatic; auto-publishes+runs; needs `partyIdentificationInfo.partyName`; `1irKa0000008Pw5IAE` |
-| 7 Data Graph | ❓ TBD | | |
+| 7 Data Graph | ✅ Yes — CLI | `sf data360 data-graph create -o <org> -f <def.json>` | NOT UI-only. `Individual_360_Personalization` (`0g7Ka000000GoynIAC`) status `ready`. Repo template is a broken stub — see Step 7 payload gotchas |
 
 ---
 
@@ -332,6 +372,10 @@ Guide: Setup → "Reporting and Optimization" → Customer Engagement → Config
 | PATCH `BAD_REQUEST — No business unit configured for ingestion` | Data-space mapping attempted before the ingestion BU exists | Set the ingestion BU FIRST via the UI wizard ("select BUs to ingest"), THEN the `addBusinessUnitsToDataSpaces` PATCH succeeds |
 | Connection fully configured but **0 Marketing Cloud data streams** in Data Cloud | Connection config (BU + bundles + data-space map) does not create/run streams; the "Create Data Streams = Completed" checkmark is misleading | OPEN — see 🚩 KNOWN ISSUE at top of guide. Stream creation + run is a separate step still being investigated |
 | SOAP `The Request Property(s) IsActive do not match ... AccountUser` | Wrong property name | Use `ActiveFlag` |
+| `sf data360 data-graph create` — unsure of flags (`create --help` shows none) | oclif auto-help is stripped for all `create` subcommands | Flags come from shared base: `-o` (req), `-f` (JSON def), `--api-version` (default 66.0). Read `sf data360 man data-graph create` |
+| Data graph `create` succeeds but never builds / stays empty | A node is missing its `type` field | Every node (root + relateds) needs `type` ∈ derived/bridge/standard/custom/calculated. Missing `type` = silent build failure |
+| `sf data360 data-graph data` → `400 BAD_REQUEST "No request param provided"` | Plugin doesn't send the required query param for that endpoint | Plugin gap. Use `data-graph get -n <name>` for structure + `query sql` joins to verify data resolution |
+| `sf data360 data-graph data-by-id --id ...` → `Nonexistent flag: --id` | Command only exposes `--name`, but endpoint needs two path params (`:dataGraphEntityName/:id`) — no id flag exists | Plugin gap; single-record graph fetch not possible via this command. Use `query sql` joins instead |
 
 ---
 
@@ -342,3 +386,4 @@ Guide: Setup → "Reporting and Optimization" → Customer Engagement → Config
 - **2026-07-06** — Step 5 (Marketing Performance): all **prerequisites `Completed`** on `qbrix_sdo` — incl. the MCE data-stream bundles (Q-Brix pre-deployed) and the Tableau perm set (Step 1). Remaining = one **Install** click (warns it consumes Data Cloud credits). Automation clicks on the Install button were unresponsive (same as the Step 3 Manage button); handed the click to the human. Install completion pending.
 - **2026-07-06** — Step 4 (Data Space + Marketing Data Kits) found **already provisioned by Q-Brix** (July 02). Basic Settings shows data space `default` confirmed, Marketing Cloud enabled, 12/13 kits `Deployed` (96.15% ring). Email Channel kit shows non-blocking `Update Available`. `sf data360 data-kit` CLI has no install verb → install is UI-only, but no install was needed. No manual touch for a fresh SDO.
 - **2026-07-06** — Step 3 BU mapping investigated. MC side has one BU: enterprise `MedVet` (MID 523019897). **Activation BU is fully programmable** via connection PATCH (`addIngestionBusinessUnits: ["523019897"]` → provisions activation BU `sfmc_523019897` / `3khKa0000008OL8IAM`) — this satisfies the DC→MC activation-target need. **Ingestion BU + data-space mapping is NOT settable via this endpoint** (returns "No business unit configured for ingestion"); it belongs to wizard row 2 / Step 4 data kits. Reverse-engineered the full PATCH schema from the 400 errors (documented above).
+- **2026-07-07** — Step 7 (Data Graph) **DONE — fully programmatic via CLI**, disproving the "may be UI-only" hypothesis. Ran a 4-agent read-only recon first (CLI invocation, canonical DMO, related objects, real payload schema) to author the definition right on the first `create`. Created `Individual_360_Personalization` (`0g7Ka000000GoynIAC`), `status: ready` on first attempt, rooted on `UnifiedssotIndividualInd1__dlm` (501) + unified Email/Phone contact points. Verified via `get` (structure) + `query sql` joins (email 501/501, phone 521). Key discoveries: the repo `data-graph.template.json` is a broken stub (wrong keys/field shape); every node needs a `type` or build silently fails; `dataspaceName` (not `dataSpaceName`); engagement DMOs DO have data (6,243 email / 12,247 message — corrects the stale "0 engagement" note) but need a bridge-hop to attach to a unified root (deferred to v2). Also found two plugin gaps in `data-graph data` / `data-by-id` (documented in troubleshooting). Definition saved at `data-cloud-setup/data-graph-individual-360.json`.

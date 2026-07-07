@@ -1,21 +1,36 @@
 {
-  "developerName": "Customer_360_Graph",
-  "displayName": "Customer 360 Graph",
-  "description": "Example Data Graph rooted on a unified customer entity",
+  "_comment": "Real POST /ssot/data-graphs body for `sf data360 data-graph create -o <org> -f <this>`. VERIFIED working on qbrix_sdo 2026-07-07 (see setup-guides/marketing-cloud-engagement-plus.md Step 7). NOTE: top-level keys are name/label (NOT developerName/displayName); every node needs a `type` (derived|bridge|standard|custom|calculated) or create succeeds but the build SILENTLY fails; field name lives in `sourceFieldName` (NOT `name`); at least one field per node must be isKeyColumn:true; relationships are expressed by NESTING in relatedObjects[] with a `path` join. dataspaceName is camelCase (NOT dataSpaceName like the activation payload). Replace the __dlm names with your ruleset-specific unified DMO names.",
+  "name": "Customer_360_Graph",
+  "label": "Customer 360 Graph",
+  "description": "Example Data Graph rooted on a unified individual with contact-point relateds",
+  "type": "NONE",
+  "primaryObjectName": "UnifiedssotIndividualInd1__dlm",
+  "dataspaceName": "default",
   "sourceObject": {
-    "name": "UnifiedssotIndividualMain__dlm",
+    "name": "UnifiedssotIndividualInd1__dlm",
     "type": "derived",
+    "recencyCriteria": [],
+    "path": [],
+    "jsonPath": "$",
     "fields": [
-      {
-        "name": "ssot__Id__c"
-      },
-      {
-        "name": "ssot__FirstName__c"
-      },
-      {
-        "name": "ssot__LastName__c"
-      }
+      { "isKeyColumn": true,  "sourceFieldName": "ssot__Id__c",        "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+      { "isKeyColumn": false, "sourceFieldName": "ssot__FirstName__c", "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+      { "isKeyColumn": false, "sourceFieldName": "ssot__LastName__c",  "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" }
     ],
-    "relatedObjects": []
+    "relatedObjects": [
+      {
+        "name": "UnifiedssotContactPointEmailInd1__dlm",
+        "type": "derived",
+        "recencyCriteria": [],
+        "path": [ { "fieldName": "ssot__PartyId__c", "parentFieldName": "ssot__Id__c" } ],
+        "jsonPath": "$.UnifiedssotContactPointEmailInd1__dlm",
+        "fields": [
+          { "isKeyColumn": true,  "sourceFieldName": "ssot__Id__c",          "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+          { "isKeyColumn": false, "sourceFieldName": "ssot__PartyId__c",      "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" },
+          { "isKeyColumn": false, "sourceFieldName": "ssot__EmailAddress__c", "dataType": "TEXT", "isProjected": true, "keyQualifierName": "", "usageTag": "NONE" }
+        ],
+        "relatedObjects": []
+      }
+    ]
   }
 }
