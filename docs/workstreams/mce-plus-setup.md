@@ -2,7 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Guide (being written) | `setup-guides/marketing-cloud-engagement-plus.md` |
+| Guide (durable, org-agnostic) | `guides/marketing-cloud/mce-plus-setup.md` *(relocated + genericized from `setup-guides/marketing-cloud-engagement-plus.md` in the durability reorg)* |
+| Live org state | `org-state/qbrix_sdo.md` (IDs/counts/open issues — this log's concrete values now live there) |
 | Source guide | Winter '26 MCE+ Setup Guide (Slack `F09BLQQ71FB`) |
 | Current Step | **ALL required Steps 1–7 DONE ✅.** MCE+ setup complete. 🚩 Open issue: no MC data streams (see guide). ⚠️ Identity-model concern → resolve in MCA audit (next) |
 | Status | **Complete** (required scope) — 2026-07-07 |

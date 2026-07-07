@@ -23,5 +23,7 @@ No live status, no counts, no ✅. Those are org-state.
 | `ssot-schema-gotchas.md` | Shared SSOT / IR / Data-Graph / segment payload gotchas |
 | `browser-automation-tips.md` | Frontdoor trick, a11y navigation, known dead-end URLs |
 | `dmo-column-reference.md` | Materialized DMO column reference |
+| `data-cloud-mc-connector-notes.md` | DC ↔ MC connector notes (MC Connect vs MC Engagement, connector setup) |
+| `mca-official-guide-reference.md` | Distilled reference of the official Spring '26 MCA setup guide |
 | `salesforce-docs-cache/` | Mirrored official Salesforce docs (org-agnostic) |
 | `deployable-metadata.md` | Pointer + notes for `force-app/` deployable Data Cloud metadata |

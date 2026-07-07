@@ -47,7 +47,6 @@ guides/
 | Guide | Covers |
 |---|---|
 | `00-prerequisites/salesforce-cli-setup.md` | Authenticate the `sf` CLI to an org |
-| `00-prerequisites/mcp-setup.md` | Install/connect the MCP servers |
 | `00-prerequisites/new-sdo-onboarding.md` | Re-point the project at a fresh org |
 | `00-prerequisites/salesforce-docs-retrieval.md` | Fetch official SF docs reliably |
 | `data-cloud/data-cloud.md` | Data Cloud spine (ingest → streams → DMO → IR → segments → CI) |

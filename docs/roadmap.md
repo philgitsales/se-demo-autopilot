@@ -17,7 +17,7 @@ Every Marketing Cloud API capability needed for demo generation has been tested 
 | Capability | Status | Guide |
 |-----------|--------|-------|
 | Journey Builder (CRUD + Publish) | Done | `reference/mc-journey-api.md` |
-| Content Builder Emails | Done | `docs/mc-email-and-content-guide.md` |
+| Content Builder Emails | Done | `reference/mc-email-and-content-api.md` |
 | Content Blocks (reusable) | Done | Same as above |
 | Image Upload | Done | Same as above |
 | Data Extensions (CRUD + rows) | Done | Same as above |
@@ -25,10 +25,10 @@ Every Marketing Cloud API capability needed for demo generation has been tested 
 | Event-Driven Journey Entry | Done | Same as above |
 | Automations | Done | Same as above |
 | Subscribers/Tracking | Done | Same as above |
-| Data Cloud Segments | Done | `setup-guides/data-cloud.md` |
-| DC → MC Activation | Done | `setup-guides/data-cloud-to-marketing-cloud.md` |
-| Identity Resolution | Done | `setup-guides/identity-resolution.md` |
-| Calculated Insights | Done | `setup-guides/calculated-insights.md` |
+| Data Cloud Segments | Done | `guides/data-cloud/data-cloud.md` |
+| DC → MC Activation | Done | `guides/data-cloud/data-cloud-to-marketing-cloud.md` |
+| Identity Resolution | Done | `guides/data-cloud/identity-resolution.md` |
+| Calculated Insights | Done | `guides/data-cloud/calculated-insights.md` |
 
 ### What Was Created in the SDO (Phase 1 artifacts)
 

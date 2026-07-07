@@ -43,7 +43,7 @@ LAST RESORT → Ask the user  (only after Tiers 1-4 exhausted; explain what I tr
 | `diagnose-org.mjs` | Script | Cross-phase Data Cloud health snapshot before/after each phase |
 | `config/.env` | Creds | Org + (future) MC API creds for REST calls |
 
-**Reference guides to consult before each step:** `setup-guides/data-cloud.md` (7-step pipeline, proven), `setup-guides/identity-resolution.md`, `setup-guides/calculated-insights.md`, `setup-guides/data-cloud-to-marketing-cloud.md`, `SKILLS.md` (data360 command index).
+**Reference guides to consult before each step:** `guides/data-cloud/data-cloud.md` (7-step pipeline, proven), `guides/data-cloud/identity-resolution.md`, `guides/data-cloud/calculated-insights.md`, `guides/data-cloud/data-cloud-to-marketing-cloud.md`, `SKILLS.md` (data360 command index).
 
 ---
 
@@ -333,7 +333,7 @@ done
 <summary>Original Phase 3 plan (for reference)</summary>
 
 **My method:**
-1. Tier 2 (REST, NOT the CLI — CLI has the `${suffix}` bug per `setup-guides/data-cloud.md`): PATCH the ruleset to add match rules. **PATCH must omit `configurationType`.**
+1. Tier 2 (REST, NOT the CLI — CLI has the `${suffix}` bug per `guides/data-cloud/data-cloud.md`): PATCH the ruleset to add match rules. **PATCH must omit `configurationType`.**
    ```bash
    sf api request rest "/services/data/v66.0/ssot/identity-resolutions/1irKa0000008Pw0IAE" \
      -o qbrix_sdo --method PATCH --body '{
@@ -444,7 +444,7 @@ Both `ACTIVE`. The Individual segment additionally proves **`LIKE` + multi-`OR` 
 **Objective:** Establish the DC → MC activation destination so segments can be activated (the "activatable" half of the end state).
 
 **My method:**
-1. **Known constraint:** per `SKILLS.md` and `setup-guides/data-cloud-to-marketing-cloud.md`, the **MC activation target must be created via UI** — API-created targets are broken. So this is a **Tier 3 browser step by design**, not a fallback.
+1. **Known constraint:** per `SKILLS.md` and `guides/data-cloud/data-cloud-to-marketing-cloud.md`, the **MC activation target must be created via UI** — API-created targets are broken. So this is a **Tier 3 browser step by design**, not a fallback.
    - Requires MC Connect / OAuth handshake between the org and the MCE business unit first — verify the connector state, then create the target in Data Cloud Setup → (Marketing / MC Engagement).
 2. Tier 2 afterward: confirm with `sf data360 activation-target list -o qbrix_sdo` (should go from 0 → 1).
 3. Prereq check: MC API creds in `config/.env` current, and the MCE BU identified (both currently "TBD" in CLAUDE.md — I'll resolve during this phase).

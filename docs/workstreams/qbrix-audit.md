@@ -7,8 +7,13 @@
 | Status | In Progress — paused 2026-07-05 EOD |
 | Last Updated | 2026-07-05 |
 
-> **⏸️ RESUME HERE (next session):** Data Cloud is populated, identity-resolved, and segment-ready (2 live segments). The remaining work is the DC→MC connection.
-> **Phase 5 — Create the Marketing Cloud activation target.** This is the one phase with a genuine user-handoff risk: it needs the DC↔MCE OAuth handshake, and CLAUDE.md still lists **MC Business Unit = TBD** and `config/.env` may need current MC API creds. Attempt via browser (UI-gated by design per `setup-guides/data-cloud-to-marketing-cloud.md`); escalate to the user only if the OAuth wall needs user-held credentials. Then Phase 6 = final readiness verification.
+> **⏸️ SUPERSEDED:** the "Phase 5 — DC→MC" framing here was taken over by the **MCE+ workstream**
+> (`docs/workstreams/mce-plus-setup.md`), which established the MC connection + activation BU. The
+> MC business unit / connection / activation-BU IDs now live in `org-state/qbrix_sdo.md` (they are
+> no longer in CLAUDE.md — that file now points at org-state). **The one remaining Data Cloud gap
+> is the MC activation *target*** (the BU exists, so it's unblocked): follow
+> `guides/data-cloud/data-cloud-to-marketing-cloud.md`; UI-gated by design. See the open-issues
+> list in `org-state/qbrix_sdo.md`.
 
 ---
 
@@ -85,7 +90,7 @@ Goal: Determine exactly what Q-Brix set up in Data Cloud and MCA, what's operati
 
 #### MC Connect (SDO ↔ MCE) — establish connection
 - [ ] Confirm no connection exists (initial audit: NO)
-- [ ] Follow `setup-guides/data-cloud-to-marketing-cloud.md` Step 1 (UI — OAuth handshake)
+- [ ] Follow `guides/data-cloud/data-cloud-to-marketing-cloud.md` Step 1 (UI — OAuth handshake)
 - [ ] Create activation target (Step 2 — programmatic)
 - [ ] Verify connection is live and BU mapped to data space
 
@@ -117,11 +122,11 @@ Goal: Determine exactly what Q-Brix set up in Data Cloud and MCA, what's operati
 ## Notes
 
 ### 2026-07-05 — Data Cloud Optimization: Phase 1 & Phase 2 Complete
-- **Phase 1 (run 26 dormant CRM streams):** DONE via browser automation. All 75 streams now `SUCCESS`, 0 remain NONE. Profile DMOs populated — Individual 521, Account 91, Lead 377, ContactPointEmail 521, Phone 612, Address 612. Frontdoor auth trick (`sf org open --url-only`) documented in `setup-guides/data-cloud.md` Step 3.
+- **Phase 1 (run 26 dormant CRM streams):** DONE via browser automation. All 75 streams now `SUCCESS`, 0 remain NONE. Profile DMOs populated — Individual 521, Account 91, Lead 377, ContactPointEmail 521, Phone 612, Address 612. Frontdoor auth trick (`sf org open --url-only`) documented in `guides/data-cloud/data-cloud.md` Step 3.
 - **Phase 2 (verify contact-point mappings):** DONE — no repair needed. Audit's "225 DLO / 0 DMO / no mapping" alarm was a false positive: it checked the wrong source. ContactPointEmail DMO is fed by Contact_Home + Lead_Home DLOs (both ACTIVE mappings), not ContactPointEmail_Home. 521 = 144 Contacts + 377 Leads. Match keys fully populated (521 emails, 612 phones).
 - **Phase 3 (Identity Resolution):** DONE via REST. PATCHed ruleset IND1 with Exact Email + Exact Phone match rules → auto-published (`NEW → PUBLISHED`), job `SUCCESS`. **521 source Individuals → 501 unified profiles (20 dups consolidated).** Unified contact-point DMOs also populated (Email 501, Phone 521, Address 520).
 - **Correction to earlier carry-forward:** phone match MUST use `ssot__FormattedE164PhoneNumber__c` — the platform rejects `exactnormalized` on `ssot__TelephoneNumber__c` regardless of data volume. Also: `sf api request rest` needs `--body "@file"`, not `--file`.
-- Detail in `docs/post-data-cloud-deployment-optimizations.md`; setup-guides/data-cloud.md Step 5 pitfalls updated.
+- Detail in `docs/post-data-cloud-deployment-optimizations.md`; guides/data-cloud/data-cloud.md Step 5 pitfalls updated.
 - **Phase 4 (proof segment):** DONE via CLI. Created + published `High_Value_Accounts` (Accounts revenue > $10M) = **40 members** (of 91) → instance proven segment-ready. Root-cause discovery: `Need api name of DMO` error is caused by SQL table aliases — must use fully-qualified `DMO.column` names. Found the working payload shape in the plugin's own test fixtures. Guide Step 6 template + pitfalls fixed.
 - **Remaining:** Phase 5 (MC activation target — the one real user-handoff risk), Phase 6 (final readiness verification).
 

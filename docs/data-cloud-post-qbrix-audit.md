@@ -137,7 +137,7 @@ Campaign objects synced AND flowed all the way to their DMOs:
 
 **Interpretation:** The reconciliation scaffold and unified-DMO shells exist, but with **no match rules there is nothing to resolve on**, and with no source profile data there is nothing to resolve anyway. This is a placeholder, not a working identity graph.
 
-To make it real: add match rules (Exact Email + Exact Phone per the pattern in `setup-guides/data-cloud.md` Step 5), ensure ContactPointEmail/Phone DMOs are populated, then publish/run.
+To make it real: add match rules (Exact Email + Exact Phone per the pattern in `guides/data-cloud/data-cloud.md` Step 5), ensure ContactPointEmail/Phone DMOs are populated, then publish/run.
 
 ---
 
@@ -159,7 +159,7 @@ To make it real: add match rules (Exact Email + Exact Phone per the pattern in `
 The install is a fully-built car with an empty fuel tank. In dependency order:
 
 ### Blocker 1 — Run the core CRM data streams (UI, ~30 min wait)
-Nothing downstream works until profiles exist. The 26 `NONE` streams must be run from **Setup → Data Cloud → Data Streams → Run**. The SalesforceDotCom connector **cannot be triggered programmatically** (documented platform limitation — see `setup-guides/data-cloud.md` Step 3). Priority streams: `Account_Home`, `Contact_Home`, `Lead_Home`, `Opportunity_Home`, `Case_Home`, `EmailMessage_Home`.
+Nothing downstream works until profiles exist. The 26 `NONE` streams must be run from **Setup → Data Cloud → Data Streams → Run**. The SalesforceDotCom connector **cannot be triggered programmatically** (documented platform limitation — see `guides/data-cloud/data-cloud.md` Step 3). Priority streams: `Account_Home`, `Contact_Home`, `Lead_Home`, `Opportunity_Home`, `Case_Home`, `EmailMessage_Home`.
 → *Verify:* `ssot__Individual__dlm` and `ssot__Account__dlm` counts go from 0 to non-zero.
 
 ### Blocker 2 — Verify/create the ContactPoint DMO mappings
