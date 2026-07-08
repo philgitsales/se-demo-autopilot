@@ -571,8 +571,9 @@ Every value the discovery commands above return — Data Space ID, CRM connectio
 permission-set ID, IR ruleset ID + status + unified-profile count, per-DMO record counts,
 Calculated Insight names + row counts — is **org-state**, not procedure. Run the commands,
 then record the results in **`org-state/<alias>.md`** under the Data Cloud section. That file
-is the single source of truth for "what this org currently has"; this guide only tells you how
-to (re-)derive it. Never copy another org's numbers here — re-run the VERIFY blocks instead.
+is where this org's recorded values live (advisory); the **org itself is the source of truth**,
+and this guide only tells you how to (re-)derive it. Never copy another org's numbers — re-run
+the VERIFY blocks instead.
 
 ---
 

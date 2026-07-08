@@ -92,7 +92,7 @@ All SF CLI commands in this project use the `-o` flag to target a specific org:
 sf api request rest "/services/data/v64.0/ssot/segments" -o <your-alias>
 ```
 
-The alias `<your-alias>` (e.g. `my_sdo`) is the one you created during the `sf org login web` step above. The current org's actual alias is recorded in `CLAUDE.md`'s Environment table and in `org-state/<alias>.md`.
+The alias `<your-alias>` (e.g. `my_sdo`) is the one you created during the `sf org login web` step above. The current org's actual alias is named on the one "Current org" line in `CLAUDE.md`; that org's IDs/counts/status live in `org-state/<alias>.md`.
 
 ---
 

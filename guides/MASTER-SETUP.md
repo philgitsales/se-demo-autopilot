@@ -26,7 +26,7 @@
 ruleset and Data Graph for the org. MCE+ must *add its match keys and related objects into those
 canonical objects* — not stand up parallel ones. Doing MCE+ first causes **identity-model
 fragmentation** (two unified-individual DMOs, two rulesets, one of them vaporware). See the
-Known Issue in `marketing-cloud/mce-plus-setup.md`.
+Known Issue in `guides/marketing-cloud/mce-plus-setup.md`.
 
 ---
 

@@ -835,7 +835,7 @@ exception). Here's exactly how:
 | 5. Identity Resolution | NO | YES | `sf api request rest` + browser for Basic Settings |
 | 6. Data Graph | NO | YES (browser) | ❌ API broken — browser automation required |
 | 7. Scoring Rules | NO | LIKELY YES | Browser automation (MCP) — TBD |
-| 8. Marketing Performance | NO | LIKELY YES | Browser automation (MCP) — TBD |
+| 8. Marketing Performance | NO | VERIFY-then-HUMAN | Verify not-already-installed first; the **Install** click is billing-impacting → hand to a human (see Step 8 warning) |
 | 9. Einstein Features | NO | LIKELY YES | Browser automation (MCP) — TBD |
 | 10. Consent Framework | NO | YES | `sf api request rest` sObject API |
 | 11. Marketing Flows | NO | YES | `automation-flow-generate` skill |
@@ -949,13 +949,13 @@ If you navigate directly to a Setup URL slug and get "Page not found":
 
 ## What Cannot Be Automated (and why)
 
-**With browser automation (MCP browser tools), ALL steps can be automated by the agent.** The only truly manual step is the license request (Step 1) which requires a human to submit a Slack workflow form.
+**With browser automation (MCP browser tools), the agent can drive nearly every step.** Two need a human: the license request (Step 1, a Slack workflow form that rejects bot submissions) and the billing-impacting **Install** click for Marketing Performance (Step 8 — the agent verifies state and drafts, but a human confirms the click).
 
 | Step | Why it was thought to need manual UI | Agent workaround |
 |------|--------------------------------------|-----------------|
 | Install Data Kits (Step 4) | No public API | ✅ Agent clicks "Update" via browser automation |
 | Publish Scoring Rules (Step 7) | No API for scoring rule publish | ✅ Agent can click via browser automation (TBD) |
-| Install Marketing Performance (Step 8) | Package install button | ✅ Agent can click via browser automation (TBD) |
+| Install Marketing Performance (Step 8) | Package install button | ⚠️ **Human-gated** — the Install click is billing-impacting; agent VERIFIES it isn't already installed, then hands the click to a human (matches MCE+ guide Step 5). Do NOT re-click on an already-installed org. |
 | Einstein Feature Manager toggles (Step 9) | Setup toggles | ✅ Agent can click via browser automation (TBD) |
 | Link Data Graph in Basic Settings (Step 6 final) | Dropdown selection | ✅ Agent can select via browser automation (TBD) |
 
@@ -993,7 +993,7 @@ PHASE 2 — BROWSER AUTOMATION (agent uses MCP browser tools):
   • Click "Enable Marketing Cloud" → wait for 3 sub-tasks
   • Click "Update" for Data Kits → confirm modal → wait 20-30 min
   • Publish Scoring Rules (Step 7 — after data kits)
-  • Install Marketing Performance (Step 8 — after data kits)
+  • Install Marketing Performance (Step 8 — after data kits; ⚠️ verify-first, then HUMAN clicks Install — billing-impacting)
   • Enable Einstein Segment Creation (Step 9c)
   • Enable Send Time Optimization (Step 9d)
   • Link Data Graph in personalization dropdown (Step 6 final)

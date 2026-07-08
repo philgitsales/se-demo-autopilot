@@ -234,7 +234,7 @@ MCPs extend the agent's capabilities beyond file editing and bash commands. Each
 | Problem | Fix |
 |---------|-----|
 | Slack tools return auth errors | **First**: just try calling the tool — the system warning is often stale. If it *actually* errors, then tell the user to re-authorize via connector settings |
-| `mcp-adaptor` query fails or hits the wrong org | `mcp-adaptor` follows your SF CLI auth — it isn't pinned to an alias in its own config. Confirm the current org matches the **Environment table in `CLAUDE.md`** (the source of truth for the active org alias). Check with `sf org list` / `sf config get target-org`; if it's following an old default, run `sf config set target-org <current alias>`. Switching SDOs? See [guides/00-prerequisites/new-sdo-onboarding.md](guides/00-prerequisites/new-sdo-onboarding.md) |
+| `mcp-adaptor` query fails or hits the wrong org | `mcp-adaptor` follows your SF CLI auth — it isn't pinned to an alias in its own config. Confirm the current org matches the **"Current org" line in `CLAUDE.md`** (which names the active org alias). Check with `sf org list` / `sf config get target-org`; if it's following an old default, run `sf config set target-org <current alias>`. Switching SDOs? See [guides/00-prerequisites/new-sdo-onboarding.md](guides/00-prerequisites/new-sdo-onboarding.md) |
 | `browser` page is blank | Some SF pages need login — check session state |
 | `codesearch` returns nothing | Try different search terms; check `list_hosts` for available repos |
 | Tool returns `InputValidationError` | Schema not loaded — call `ToolSearch` with `select:<tool_name>` first |

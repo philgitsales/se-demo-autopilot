@@ -325,10 +325,17 @@ Guide (UI path, for reference): Setup → "Reporting and Optimization" → Custo
 **Not UI-only. `sf data360 data-graph create` works.**
 
 ```bash
-sf data360 data-graph create -o <org> -f data-cloud-setup/data-graph-individual-360.json --json
+sf data360 data-graph create -o <org> -f data-cloud-setup/artifacts/data-graph-individual-360.json --json
 ```
 
-Creates the graph and returns `status: "ready"`. Root it on your **unified Individual** DMO (the name depends on your canonical ruleset — e.g. `UnifiedssotIndividual<suffix>__dlm` or `UnifiedIndividual__dlm`) with unified contact-point relateds (Email, Phone). A reference definition file lives at `data-cloud-setup/data-graph-individual-360.json`.
+Creates the graph and returns `status: "ready"`. Root it on your **unified Individual** DMO (the name depends on your canonical ruleset — e.g. `UnifiedssotIndividual<suffix>__dlm` or `UnifiedIndividual__dlm`) with unified contact-point relateds (Email, Phone). A reference definition file lives at `data-cloud-setup/artifacts/data-graph-individual-360.json`.
+
+> ⚠️ **Re-root the shipped JSON before deploying to a fresh org.** The reference file is
+> rooted on a specific reference org's unified-Individual DMO (`primaryObjectName:
+> UnifiedssotIndividualInd1__dlm`, which reflects that org's canonical ruleset suffix). Your
+> fresh org's suffix will differ — open the JSON and repoint `primaryObjectName` (and any
+> related-object DMO names) to *your* org's unified DMOs, discovered via `GET /ssot/identity-resolutions`,
+> before running the create.
 
 **Verify:**
 ```bash
