@@ -136,9 +136,17 @@ When an operation succeeds via a fallback method (or fails on the expected metho
 
 ## Active Workstreams
 
-Check `docs/workstreams/` to see what's in progress. Each file tracks one workstream (which guide, which step, what's done). **Read the relevant workstream file before starting work.**
+> **▶ CURRENT FOCUS (as of 2026-07-08): launch a BRAND-NEW SDO** — take a fresh org from zero to a
+> working Data Cloud + Marketing Cloud demo stack via **`guides/MASTER-SETUP.md`** (Phase 0→4),
+> entered through **`guides/00-prerequisites/new-sdo-onboarding.md`**. Full tracker + the human
+> inputs it's blocked on: **`docs/workstreams/fresh-sdo-launch.md`**. We are **NOT** continuing
+> `qbrix_sdo` build work — that org's remaining items are its own state, not the current path.
+> (Ignore `docs/roadmap.md`'s "connect a CRM SDO / build skills" framing — it predates the Q-Brix
+> approach and is stale.)
 
-Update the workstream file when you make progress.
+Check **`docs/workstreams/README.md`** for the full index of what's active vs. paused. Each file
+tracks one workstream (which guide, which step, what's done). **Read the relevant workstream file
+before starting work**, and update it as you make progress.
 
 ---
 

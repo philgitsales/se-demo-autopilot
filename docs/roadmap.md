@@ -1,12 +1,23 @@
 # Roadmap & Status
 
-> **Last Updated**: 2026-06-30
+> **Last Updated**: 2026-07-08
+
+> **▶ CURRENT FOCUS: launch a BRAND-NEW SDO** zero→demo via `guides/MASTER-SETUP.md`. See the live
+> tracker **`docs/workstreams/fresh-sdo-launch.md`** (and the index `docs/workstreams/README.md`).
+> The per-section "Immediate Next Steps" below (Phase 2's "connect a CRM SDO / fill SF_* creds")
+> is **historical** — it predates the Q-Brix Demo Boost approach and is **no longer the plan**. The
+> approach evolved to: Q-Brix provisions the base org, and we follow the durable guides to finish
+> Data Cloud + Marketing Cloud on top. Treat this roadmap as background, not as the active task list.
 
 ---
 
-## Current Status: Phase 2 — End-to-End Skill Building
+## Approach evolution (why the sections below read as historical)
 
-Phase 1 (API Capability Validation) is complete. All Marketing Cloud APIs and Data Cloud → MC activation flows are proven and documented.
+The original plan (Phases 1–3 below) assumed we'd wire up a CRM SDO by hand and build skills against
+it. We since adopted **Q-Brix Demo Boost** (a Q-Brix'd SDO pre-provisions most of the base org) plus
+a **durability reorg** of all docs into org-agnostic `guides/**` + per-org `org-state/<alias>.md`.
+The forward path is now the ordered spine in `guides/MASTER-SETUP.md`, tracked in
+`docs/workstreams/`. The API-capability record below (Phase 1) is still accurate history.
 
 ---
 
