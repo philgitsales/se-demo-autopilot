@@ -171,15 +171,25 @@ The PATCH input class is `MarketingCloudConnectionPatchInputRepresentation`. It 
 `addBusinessUnitsToDataSpaces`, `removeBusinessUnitsToDataSpaces`, `addIngestionBusinessUnits`, `removeIngestionBusinessUnits`, `addActivationBusinessUnits`, `removeActivationBusinessUnits`, `connectorType`, `createProfileBuMappings`.
 The `add*BusinessUnitsToDataSpaces` objects take `{ "mid": "<MID>", "dataspaceName": "<name>" }` (class `McBuToDataSpaceInputRepresentation` — NOT `businessUnit`/`dataSpace`).
 
-**Activation BU — WORKS programmatically:**
+**Activation BU — the write verb is `addActivationBusinessUnits`, and it needs the ingestion BU FIRST:**
 ```json
 { "connectorType": "SalesforceMarketingCloud",
-  "addIngestionBusinessUnits": ["<MID>"] }
+  "addActivationBusinessUnits": ["<MID>"] }
 ```
-→ Response provisions the BU under `activationBusinessUnits` as a record named `sfmc_<MID>` (with a `3kh…`-prefixed ID). **This activation BU record is what a DC→MC activation target needs** (the original "connect DC to MC" goal). ✅ Record the activation-BU name + ID in `org-state/<alias>.md`.
+→ Provisions the BU under `activationBusinessUnits` as a record named `sfmc_<MID>` (with a `3kh…`-prefixed ID). **This activation BU record is what a DC→MC activation target needs** (the original "connect DC to MC" goal). ✅ Record the activation-BU name + ID in `org-state/<alias>.md`.
+
+> ⚠️ **Ordering + verb (confirmed 2026-07-11 on a v64 org — corrects an earlier note):** on a
+> *brand-new* connection with no ingestion BU yet, **`addActivationBusinessUnits` no-ops** (the PATCH
+> returns all BU arrays still `[]`) — and `addIngestionBusinessUnits` does **not** provision an
+> activation BU either. **The ingestion BU must exist first** (set via the UI wizard, below). Once it
+> does, `addActivationBusinessUnits` succeeds immediately. If your first activation PATCH returns
+> empty arrays, that's the missing-ingestion-BU precondition, not a bad payload — set the ingestion BU,
+> then re-PATCH (this is a legitimate re-attempt, not a blind retry). (An earlier build reported
+> `addIngestionBusinessUnits` alone provisioning the activation BU; that was not reproducible here —
+> prefer the explicit `addActivationBusinessUnits` verb + ingestion-BU-first ordering.)
 
 **Ingestion BU — must be set via the UI wizard (⚠️):**
-- `addIngestionBusinessUnits` via PATCH populates `activationBusinessUnits` only — `ingestionBusinessUnits` stays `[]` (the enterprise/parent MID resolves as an activation BU via API). **The UI wizard's "select BUs to ingest data from" is what actually sets `ingestionBusinessUnits`** (after the human clicks through Data Source Setup + BU selection, `ingestionBusinessUnits` shows `sfmc_<MID>`).
+- The connection PATCH does **not** set `ingestionBusinessUnits` (no working write path found via the API). **The UI wizard's row-2 "select BUs to ingest data from" is what actually sets it** — after the human clicks through Data Source Setup (bundles) + BU selection, `ingestionBusinessUnits` shows `sfmc_<MID>` and the wizard tracker jumps (e.g. → 75%). This is the precondition that unblocks *both* the data-space mapping and the activation PATCH below.
 
 **Data-space mapping — programmatic, but ONLY after the ingestion BU is set (✅ ordering matters):**
 - `addBusinessUnitsToDataSpaces` returns `BAD_REQUEST — "No business unit configured for ingestion"` if attempted *before* the ingestion BU exists.
@@ -367,7 +377,7 @@ sf data360 data-graph get -o <org> -n <graphName> --json
 |---|---|---|---|
 | 1 Permission Sets | ✅ Yes | CLI `sf org assign permset` | Q-Brix pre-does it |
 | 2 Data Cloud Setup | ⚠️ Partial | streams UI-gated, rest CLI/REST | done in the Data Cloud workstream |
-| 3 Connect MC Engagement | ⚠️ 1 manual login | direct URL `MultipleMcSetup/home` + New/Save programmatic; row-1 credential login is manual; **activation BU set via PATCH** | one-time per org; MFA. Activation BU ✅ scriptable; ingestion BU + data-space mapping defer to Step 4 (data kits) |
+| 3 Connect MC Engagement | ⚠️ 2 manual UI touches | direct URL `MultipleMcSetup/home` + New/Save programmatic; **row-1 credential login (MFA)** manual; **row-2 ingestion-BU + bundles** manual (UI wizard); then **data-space + activation BUs set via PATCH** | one-time per org. Ordering: UI sets ingestion BU FIRST → then `addBusinessUnitsToDataSpaces` + `addActivationBusinessUnits` PATCHes both succeed (they no-op before the ingestion BU exists) |
 | 4 Data Kits | ✅ pre-done by Q-Brix | UI-only if ever needed (no CLI install verb) | data space confirmed, MC enabled, kits deployed; Email kit may show cosmetic "Update Available" |
 | 5 Marketing Performance | ⚠️ 1 UI click | prereqs pre-done (streams + perm set); Install button is UI-only & unresponsive to automation | human clicks Install; verify via hub card green check (1/1) |
 | 6 IR "MC Subscriber Key" | ✅ Yes — REST | `POST /ssot/identity-resolutions` | fully programmatic; auto-publishes+runs; needs `partyIdentificationInfo.partyName` |

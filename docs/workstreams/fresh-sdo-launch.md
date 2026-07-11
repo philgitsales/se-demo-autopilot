@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Guide (spine) | `guides/MASTER-SETUP.md` (Phase 0→4), entered via `guides/00-prerequisites/new-sdo-onboarding.md` |
-| Current Step | **DC ingestion DONE → next: install MCE+ & get its data streams in** (then MCA app, then model once — see 2026-07-11 decision note) |
+| Current Step | **MCE+ Step 3 DONE (connection fully wired) → BLOCKED at the KNOWN ISSUE: MCE connector streams not yet created (UI-gated Steps 4–5)** — see 2026-07-11 MCE+ note |
 | Status | **▶ IN PROGRESS** (as of 2026-07-11) |
 | Last Updated | 2026-07-11 |
 
@@ -12,6 +12,24 @@
 > is *also the validation run* for that master order — it has never been proven end-to-end on a
 > clean org (MASTER-SETUP is still marked STUB). We are **not** continuing `qbrix_sdo` build work;
 > that org's remaining items are its own state (see `org-state/qbrix_sdo.md`), not this workstream.
+
+> **⚠️ DON'T LOSE THE GOAL — "streams in" is a MILESTONE, not "done."** The current pass gets the
+> MCE+ *data streams* flowing (MCE+ Steps 1–5). **Substantial setup still remains for BOTH marketing
+> clouds before the stack is done** — do not read "streams in" as complete:
+> - **MCE+ remaining after this pass:** Step 6 (MC-Subscriber-Key match rule) + Step 7
+>   (personalization Data Graph) — **deferred on purpose** into the unified modeling pass, to be folded
+>   into MCA's canonical IR + Data Graph (never parallel objects).
+> - **MCA — entirely remaining (not touched this pass):** the app isn't enabled at all
+>   (`MarketingCampaign`/`MarketingEmail`/`ScheduledCommunication` types missing, zero
+>   Unified-Marketing perm-set assignments, no canonical Data Graph). Needs the license/entitlement
+>   Slack request (human) + the full `guides/marketing-cloud/mca-setup.md`.
+> - **DC modeling — deferred into the unified pass:** populate DMOs, add match rules + PUBLISH the
+>   `IND1` ruleset, unified profiles > 0.
+> - **Unified modeling pass (after the MCA app exists):** ONE IDR + ONE Data Graph across DC + MCA +
+>   MCE+, then Phase 4 activation.
+>
+> **Full order:** DC ingestion (done) → **MCE+ streams (now, Steps 1–5)** → **MCA app** → unified
+> modeling → activation.
 
 ---
 
@@ -146,3 +164,37 @@ Do **not** guess these. Ask, then proceed.
 - **Immediate next action:** start MCE+ install per `guides/marketing-cloud/mce-plus-setup.md`;
   confirm its data streams land (exist + ACTIVE, empty is fine) via the stream-existence check in
   `guides/00-prerequisites/qbrix-verify-provisioning.md`.
+
+### 2026-07-11 — MCE+ Steps 1–3 executed (connection wired) — STOPPED at the KNOWN ISSUE
+- **Scope this pass (agreed):** MCE+ **Steps 1–5 only** (get the data streams in); **Steps 6–7
+  deferred** (IR ruleset + Data Graph fold into MCA's canonical objects in the later unified pass).
+- **Pre-flight (read-only, all confirmed):** CLI on `phil_new_claude_org_v1`; **Step 1 perm sets
+  already assigned** (`MarketingCloudAdmin`, `GenieAdmin`, `TableauEinsteinIncludedAppBusinessUser`)
+  → skipped; no pre-existing SSOT MC connection (`totalSize:0`); **MC-connector streams = 0** (the 14
+  MC-associated streams from the earlier audit are MCA data-kit streams — `IngestApi`/`StreamingApp`
+  — not the MCE/ExactTarget connector, confirmed by connector column); MC account prereqs met via
+  SOAP (`MedVet`, `AccountType: ENTERPRISE_2`, active). Step 2 (Data Cloud) done in the prior phase.
+- **Step 3 — Connect MC Engagement — DONE & verified:**
+  - Frontdoor → `MultipleMcSetup/home` → **New** → named `MCE Connection` → **Save** (browser
+    automation). Human completed the row-1 credential login + MFA (the one manual touch).
+  - Verified: SSOT connection `1WMHp000000kIMkOAM`, `connectorType: SalesforceMarketingCloud`,
+    `eid: 523019897` (matches MedVet). Then wired **all 3 BU arrays via connection PATCH**: ingestion
+    `sfmc_523019897`, data-space `X523019897_default`→`default`, activation `sfmc_523019897`
+    (`3khHp000000wk66IAA` — the DC→MC activation target for Phase 4). IDs in `org-state/`.
+  - **Ordering confirmed the guide's chain:** the data-space PATCH and the activation PATCH both
+    **no-op / would fail until the ingestion BU exists**; the ingestion BU is set via the UI wizard
+    (human clicked row-2 "Manage" on bundles + BU-selection; tracker → 75%). After that, both PATCHes
+    succeeded. **Guide correction to fold in:** the working activation verb is
+    `addActivationBusinessUnits` (not `addIngestionBusinessUnits` as the guide's Step-3 example says),
+    and it requires the ingestion BU first.
+- **🚩 STOPPED HERE — the KNOWN ISSUE (same wall that stalled `qbrix_sdo`):** connection is fully
+  configured but **zero `SalesforceMarketingCloud`-connector data streams exist** (`data-stream list`
+  still shows only 62 SalesforceDotCom + 10 IngestApi + 2 StreamingApp + 1 AwsS3 + 1 Connector = 76,
+  none from the MC connector). Per the guide, connection config does NOT create/run the MCE streams —
+  that's the UI-gated Step 4 (data kits) / Step 5 (Marketing Performance → "Go to Data Streams → New →
+  Marketing Cloud"). No CLI install verb exists (`data-kit` exposes only status/dependencies/undeploy).
+  Browser automation dropped mid-session (AI Expert Suite app timed out), so the UI-gated stream
+  creation is not attemptable right now.
+- **Next:** resolve stream creation (Steps 4–5) — decide UI-driven-by-human vs. revive automation vs.
+  attempt after MCA app enablement (the KNOWN ISSUE may be tied to MCA-side provisioning). Discussion
+  pending. Steps 6–7 remain deferred regardless.

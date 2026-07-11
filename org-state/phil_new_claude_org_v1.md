@@ -43,9 +43,11 @@
 |---|---|---|
 | Data Space "default" | `0vhHp000000ofDjIAI` (Active) | `sf api request rest /services/data/v67.0/ssot/data-spaces -o <alias>` |
 | IR ruleset "Individual Identity Resolution" (`IND1`) | `1irHp000000kDDkIAM` — status **NEW**, never run | `sf api request rest /services/data/v67.0/ssot/identity-resolutions -o <alias>` |
-| MC data connections | `9cgHp000000GzvjIAC` (UploadedFiles), `9cgHp000000GzvoIAC` (AWS_Demo_Connector) | `sf data query -q "SELECT Id, DeveloperName FROM MktDataConnection" -o <alias>` |
+| MC data connections (`MktDataConnection`) | `9cgHp000000GzvjIAC` (UploadedFiles), `9cgHp000000GzvoIAC` (AWS_Demo_Connector) — still 2 as of 2026-07-11 post-MCE-auth (no MC record yet) | `sf data query -q "SELECT Id, DeveloperName, DataConnectorType, ConnectionState FROM MktDataConnection" -o <alias>` |
+| **SSOT MCE connection** (MCE+ Step 3) | `1WMHp000000kIMkOAM` — label `MCE Connection`, `connectorType: SalesforceMarketingCloud`, `eid: 523019897`. Created + authed 2026-07-11. **All 3 BU arrays wired:** ingestion `sfmc_523019897`; data-space `X523019897_default`→`default` (`dataSpaceId: 0wSHp000000oPkHMAU`); activation `sfmc_523019897`. | `sf api request rest "/services/data/v64.0/ssot/connections?connectorType=SalesforceMarketingCloud" -o <alias>` |
+| MCE activation BU / ingestion BU (`3kh…`) | `3khHp000000wk66IAA` — `sfmc_523019897` / `MedVet_523019897` (both ingestion & activation resolve to this internal-org record). **This is the DC→MC activation target for Phase 4.** | in the connection GET above, `activationBusinessUnits[].id` |
+| MC BU / MID (MedVet) | MID `523019897`, name `MedVet`, `AccountType: ENTERPRISE_2`, active (single BU under the enterprise account) | SOAP `Retrieve BusinessUnit` (or `Account`) via `config/.env` MC creds; see `reference/mc-api-access.md` |
 | Calculated Insight | `E360PushActiveUserCountV2__cio` (ACTIVE, running) | `sf api request rest /services/data/v67.0/ssot/calculated-insights -o <alias>` |
-| MC BU / MID (MedVet) | `<MID / name>` | `/platform/v1/tokenContext` |
 
 ## Open issues / carry-forward for THIS org
 
@@ -53,6 +55,9 @@
 - [x] **Data Cloud re-run — DONE (2026-07-10, verified 2026-07-11):** DC re-run succeeded. Tenant provisioned, 75 streams ACTIVE (49 SUCCESS). ✅
 - [ ] **DC modeling layer (next Phase 1 work):** DMOs are empty and IR has never run. To reach the fresh-SDO Phase 1 gate: run DLO→DMO ingestion so profile DMOs `count>0`, add match rules to the `IND1` ruleset and **PUBLISH** it, confirm unified profiles `>0`. Consider adding an Account IR ruleset. Then segments/CIs. Per `guides/data-cloud/data-cloud.md` + `identity-resolution.md`.
 - [ ] **MCA APP from scratch (Phase 2) — NOT the data layer:** the MCA **data streams already exist** (14 MC-associated streams, ACTIVE, empty — ready to wire into the model; see progress table). What's missing is the **app layer**: no `MarketingCampaign`/`MarketingEmail`/`ScheduledCommunication` types, zero perm-set assignments, no Data Graph. Execute `guides/marketing-cloud/mca-setup.md` in full, starting with Step 1 (the license/entitlement Slack-workflow request — human submits the form). Enabling the app is a bare-org build; the stream plumbing does NOT need rebuilding.
+- [x] **MCE+ Step 3 (Connect MC Engagement) — DONE 2026-07-11:** connection `1WMHp000000kIMkOAM` created + authed; all 3 BU arrays wired (ingestion/data-space/activation). ✅
+- [ ] **🚩 MCE+ Steps 4–5 — MCE connector streams NOT created (the KNOWN ISSUE):** connection is fully configured but **0 `SalesforceMarketingCloud`-connector data streams exist** yet (stream list = 62 SalesforceDotCom + 10 IngestApi + 2 StreamingApp + 1 AwsS3 + 1 Connector = 76, none MC). Per `guides/marketing-cloud/mce-plus-setup.md` 🚩 KNOWN ISSUE, connection config ≠ streams flowing — creating/running them is UI-gated (Step 4 data kits / Step 5 Marketing Performance → "Go to Data Streams → New → Marketing Cloud"; no CLI install verb). Same wall that stalled `qbrix_sdo`. **Approach TBD** (UI-by-human / revive browser automation / attempt after MCA app enablement). Done-signal: MC-connector streams EXIST + ACTIVE (empty is fine).
+- [ ] **MCE+ Steps 6–7 — DEFERRED (by design):** the MC-Subscriber-Key IR ruleset + personalization Data Graph fold into MCA's canonical IR + Data Graph during the later unified modeling pass — do NOT create parallel objects (the `qbrix_sdo` fragmentation anti-pattern).
 
 ## Audit note — 2026-07-10/11 (how Q-Brix state was determined)
 
