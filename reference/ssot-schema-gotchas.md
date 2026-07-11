@@ -30,6 +30,7 @@ names; the `sf data360 query sql` CLI **does** need double-quotes. Both accept s
 | PATCH auto-publishes | On a `NEW` ruleset, adding match rules via PATCH flips `NEW → PUBLISHING → PUBLISHED` with no separate publish call (and starts the job if `doesRunAutomatically: true`). |
 | Phone matching | Phone match rules work **only** on `ssot__FormattedE164PhoneNumber__c`. Other phone fields fail with `Match method type 'EXACT_NORMALIZED' is not allowed to use for the field`, even if better-populated. |
 | Prereq | Needs ContactPointEmail/Phone/Address mapped with `PartyId` → Individual. No contact-point data → skip IR (segments still work on non-unified DMOs). |
+| Ships pre-created, unconfigured | DC provisioning creates a **default Individual IR ruleset already present** but in `status: NEW` with `matchRules: []` — it has never run and yields **0 unified profiles** until you PATCH match rules onto it. "A ruleset exists" is **not** proof IR is configured (same false-positive class as "a package exists → the app is set up"). Confirm real state via GET: check `status` (want `PUBLISHED`) and non-empty `matchRules`, not mere existence. |
 
 Full guide: `guides/data-cloud/identity-resolution.md`.
 

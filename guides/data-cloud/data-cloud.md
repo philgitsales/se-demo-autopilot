@@ -591,6 +591,7 @@ the VERIFY blocks instead.
 | `METHOD_NOT_ALLOWED` on IDR PUT | Tried PUT instead of PATCH | Use PATCH for IDR updates |
 | Segment has 0 members | DMO has no data | Complete Step 3 (UI sync) |
 | `"Couldn't find CDP tenant ID"` | Query-plane not ready or Data Cloud not provisioned | Run org diagnostic, wait, or check provisioning |
+| DC licensed but not enabled on a fresh SDO (`DataSpace` type missing, `FUNCTIONALITY_NOT_ENABLED: [CdpDataStreams]`, 0 streams) | **Expected, not a bug.** SDO templates ship DC *licensed* but **not enabled**; DC enablement (`QBrix-6-SDO-DataCloud-PostSpin`) is **opt-in per org** and **async** by design (capacity control) — a Q-Brix that "completed" may never have kicked it off | Run/re-run the DC enablement brix (see `../00-prerequisites/qbrix-programmatic-execution.md`); it's a long async op. **Verify enablement via the `DataSpace` type test + `sf data360 data-stream list`**, NOT the Demo Boost tracking log (async enablement bypasses it) — see `../00-prerequisites/qbrix-verify-provisioning.md` |
 | Stream creation succeeds but DLO has 0 rows | Stream was never synced | Go to UI and click Run |
 | `--api-version` errors on segment create | Wrong or missing API version | Always use `--api-version 64.0` |
 | IR run fails | No ContactPointEmail data exists | Ensure Contact.Email is mapped to ssot__ContactPointEmail__dlm and synced |

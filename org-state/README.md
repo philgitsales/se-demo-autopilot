@@ -15,7 +15,12 @@
    Its knowledge survives; its authority ends.
 4. **`config/.env` is the machine-readable source of the *current* org's credentials.** This file is the human/agent-readable companion. The current alias is also named in one line at the top of `CLAUDE.md`.
 
+> **Where does a specific finding go, and when do you start a new file?** See
+> `docs/how-to-log-findings.md`. Short version: audit results are org-state — they land in the
+> tables below, not a new standalone audit doc.
+
 ## Files
 
 - `_TEMPLATE.md` — copy this to start a new org's state log.
-- `qbrix_sdo.md` — the current org (Q-Brix Demo Boost SDO).
+- `phil_new_claude_org_v1.md` — **the current org** (fresh SDO; see `docs/workstreams/fresh-sdo-launch.md`).
+- `qbrix_sdo.md` — prior build org (Q-Brix Demo Boost SDO); kept authenticated as a reference, not current truth.

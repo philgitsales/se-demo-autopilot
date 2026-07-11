@@ -2,7 +2,7 @@
   "mcpServers": {
     "salesforce-dx": {
       "command": "/opt/homebrew/bin/npx",
-      "args": ["-y", "@salesforce/mcp", "--orgs", "qbrix_sdo", "--dynamic-tools"]
+      "args": ["-y", "@salesforce/mcp", "--orgs", "phil_new_claude_org_v1", "--dynamic-tools"]
     }
   }
 }

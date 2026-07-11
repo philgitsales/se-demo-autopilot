@@ -48,6 +48,8 @@ guides/
 |---|---|
 | `00-prerequisites/salesforce-cli-setup.md` | Authenticate the `sf` CLI to an org |
 | `00-prerequisites/new-sdo-onboarding.md` | Re-point the project at a fresh org |
+| `00-prerequisites/qbrix-verify-provisioning.md` | Prove a Q-Brix feature actually provisioned (type-existence test, not package/license/register) |
+| `00-prerequisites/qbrix-programmatic-execution.md` | Run/re-run a brix or Demo Boost via `cci`/`qx` instead of the UI |
 | `00-prerequisites/salesforce-docs-retrieval.md` | Fetch official SF docs reliably |
 | `data-cloud/data-cloud.md` | Data Cloud spine (ingest → streams → DMO → IR → segments → CI) |
 | `data-cloud/identity-resolution.md` | IR ruleset deep-dive (canonical IR home) |
