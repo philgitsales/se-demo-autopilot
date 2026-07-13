@@ -48,6 +48,17 @@ record what you find in `org-state/<alias>.md`.
 The per-component status for the current org is a table in `org-state/<alias>.md` — this guide
 does not track it.
 
+> **VERIFY "is MCA already enabled?" the RIGHT way — do NOT probe a guessed sObject list.**
+> The authoritative signal is the **Basic Settings page** itself: Setup → Marketing Cloud →
+> Assisted Setup → **Basic Settings** → the "Enable Marketing Cloud" tile reads **Enabled** (with
+> its sub-tasks Completed and a Data Space bound). Do **not** conclude "MCA not enabled" from
+> `INVALID_TYPE` on names like `MarketingCampaign` / `MarketingEmail` / `ScheduledCommunication` —
+> **MC-Next / on-core does not create those objects**, so their absence proves nothing. The objects
+> MC-Next actually provisions include `MarketingForm`, `MarketingLink`, `MarketingConfiguration`,
+> `MarketingTriggerConfig`, `MarketingAppExtension`, and `BroadcastCommunication`. (Type-existence
+> is a valid provisioning test only when you probe the *right* type — a TYPE-MISSING result on a
+> guessed name is not evidence.)
+
 ---
 
 ## Setup Steps (in order)

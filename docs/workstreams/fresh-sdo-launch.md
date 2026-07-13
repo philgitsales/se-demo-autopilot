@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Guide (spine) | `guides/MASTER-SETUP.md` (Phase 0→4), entered via `guides/00-prerequisites/new-sdo-onboarding.md` |
-| Current Step | **MCE+ Step 5a DONE — ALL 3 MCE-connector bundles deployed (Email Studio 18 + MobileConnect 9 + MobilePush 13 = 40 SFMC DLOs). KNOWN ISSUE fully closed; guide harvested.** Next: **MCA app enablement (Phase 2)** — starts with the license/entitlement Slack request (human). — see 2026-07-13 note |
+| Current Step | **P1 + P3 turned out ALREADY DONE (verified 2026-07-13).** DC profile/engagement DMOs are hydrated (Individual 137,921 · ContactPointEmail 68,646 · engagement DMOs in the thousands — the "empty DMOs" premise was wrong). **MCA app is ENABLED** (Basic Settings page: Enabled + Data Space bound + Deploy Data Streams Completed — the "app not provisioned" audit was wrong). **Next: the unified modeling pass (P5) — configure the canonical Individual IR ruleset (`matchRules:[]` today) → publish → run → 0-then-N unified profiles.** Precede with the CRM-scope + data-model discussion (which objects to hydrate/match). See the 2026-07-13 CORRECTION note. |
 | Status | **▶ IN PROGRESS** (as of 2026-07-13) |
 | Last Updated | 2026-07-13 |
 
@@ -13,24 +13,25 @@
 > clean org (MASTER-SETUP is still marked STUB). We are **not** continuing `qbrix_sdo` build work;
 > that org's remaining items are its own state (see `org-state/qbrix_sdo.md`), not this workstream.
 
-> **⚠️ DON'T LOSE THE GOAL — "streams in" is a MILESTONE, not "done."** The current pass gets the
-> MCE+ *data streams* flowing (MCE+ Steps 1–5**a**). **Substantial setup still remains for BOTH marketing
-> clouds before the stack is done** — do not read "streams in" as complete:
-> - **MCE+ remaining after this pass:** Step 5b (Install Marketing Performance — the billing-gated
->   Install click, **deferred**) + Step 6 (MC-Subscriber-Key match rule) + Step 7
->   (personalization Data Graph). Steps 6–7 are **deferred on purpose** into the unified modeling pass,
->   to be folded into MCA's canonical IR + Data Graph (never parallel objects).
-> - **MCA — entirely remaining (not touched this pass):** the app isn't enabled at all
->   (`MarketingCampaign`/`MarketingEmail`/`ScheduledCommunication` types missing, zero
->   Unified-Marketing perm-set assignments, no canonical Data Graph). Needs the license/entitlement
->   Slack request (human) + the full `guides/marketing-cloud/mca-setup.md`.
-> - **DC modeling — deferred into the unified pass:** populate DMOs, add match rules + PUBLISH the
->   `IND1` ruleset, unified profiles > 0.
-> - **Unified modeling pass (after the MCA app exists):** ONE IDR + ONE Data Graph across DC + MCA +
->   MCE+, then Phase 4 activation.
+> **⚠️ DON'T LOSE THE GOAL — the remaining work is the IDENTITY/MODELING pass, then activation.**
+> As of 2026-07-13 the ingestion + enablement layers are further along than earlier notes assumed
+> (two 2026-07-11 audit claims were disproven — see the CORRECTION note). What's actually left:
+> - **DC ingestion — DONE + DMOs hydrated:** profile/engagement DMOs populated (Individual 137,921 /
+>   ContactPointEmail 68,646 / engagement DMOs in the thousands). Genuine gaps: `Account__dlm`=0
+>   (`Account_Home` stream never ran) and `ContactPointAddress__dlm`=0 (no source stream — a NEW part
+>   of the model). MCE+ connector streams: 40 DLOs, 14 hold data.
+> - **MCA app — ENABLED (not "entirely remaining"):** Basic Settings page shows Marketing Cloud
+>   **Enabled**, Data Space bound to `default`, Deploy Data Streams **Completed** (2026-07-10). Real
+>   MC-Next objects exist (`MarketingForm`/`MarketingLink`/`MarketingConfiguration`/`BroadcastCommunication`).
+>   Only MCA gap = Step 5 Identity Resolution (Basic Settings flags it "Required").
+> - **The remaining work = ONE unified modeling pass:** configure MCA's canonical Individual IR ruleset
+>   (email/phone + MCE+ subscriber-key match rules) → publish → run → unified profiles > 0; add Account
+>   IR; build ONE Data Graph on the canonical `UnifiedIndividual` DMO. Never a parallel `IND1` ruleset.
+> - **Then MCE+ closeout (5b Marketing Performance + point Basic Personalization at the unified graph)
+>   and Phase 4 activation.**
 >
-> **Full order:** DC ingestion (done) → **MCE+ streams (done, Steps 1–5a)** → **MCA app** → unified
-> modeling (incl. MCE+ 5b/6/7) → activation.
+> **Full order:** DC ingestion + DMOs (done) → MCE+ streams (done) → **MCA app (done)** → **unified
+> modeling (NEXT)** → MCE+ closeout → activation.
 
 ---
 
@@ -287,3 +288,93 @@ Do **not** guess these. Ask, then proceed.
 - **Next: MCA app enablement (Phase 2)** per `guides/marketing-cloud/mca-setup.md` — begins with the
   license/entitlement Slack-workflow request (human submits the form). MCE+ Steps 6–7 remain deferred
   into the unified modeling pass.
+
+### 2026-07-13 — PLAN: hydrate-then-model sequencing agreed (design workflow + human-confirmed)
+- **Question settled:** hydrate the streams first, THEN finish IDR/graphs (the human's "Option A"), NOT
+  IDR/graphs first. Rationale (pinned from our own guides): IDR is a matching engine that reads rows
+  already in the DMOs — run against empty DMOs it yields **0 unified profiles** (literally this org's
+  current dead state: `IND1` NEW / `matchRules:[]` / 0 profiles), and a Data Graph must be rooted on
+  the `UnifiedIndividual` DMO that IDR auto-creates. So "IDR/graphs first" **can't complete** — it can
+  only define empty shells, and publishing a ruleset before MCA's canonical objects exist mints a
+  **parallel Unified DMO** = the `qbrix_sdo` fragmentation. (`guides/data-cloud/identity-resolution.md`
+  Prereqs + Troubleshooting; `guides/marketing-cloud/mca-setup.md` Step 6 prereq.)
+- **Two refinements to "Option A":** (1) split "align the data model" into *design* (safe now) vs.
+  *build* (PATCH/publish a ruleset, deploy a graph — waits for the MCA app so it happens ONCE on MCA's
+  canonical objects). Hydrating rows into the **shared standard DMOs** (`ssot__Individual__dlm`,
+  `ContactPoint*`) is the convergence substrate and is NOT the fragmentation risk — only a second
+  ruleset/graph is. (2) **Do the MCA-app work in parallel with hydration**, not after — it has no data
+  dependency.
+- **⚠️ Non-negotiable discipline:** do **NOT** PATCH/publish `IND1` (or any ruleset) until the MCA app
+  is enabled. The first match-rule PATCH goes onto **MCA's canonical Individual ruleset** in the unified
+  pass — never DC's `IND1` standalone.
+- **License long-pole eliminated (verified 2026-07-13, see org-state):** `MarketingCloudPsl` is Active
+  and `MarketingCloudAdmin` is already assigned — **no Slack license request needed for this org.** The
+  app layer is still off (MCA types TYPE-MISSING), but Enable-MC + Data-Kit deploy are agent-drivable.
+  So MCA enablement is **no longer a multi-day human gate.**
+- **Agreed sequence:**
+  1. **P1 (now, agent, main session):** hydrate DC standard DMOs via browser Full-Refresh
+     (`guides/data-cloud/data-cloud.md` Step 3). Gate: `COUNT(*)>0` on `ssot__Individual__dlm` +
+     `ContactPointEmail/Phone/Address`. Record counts in org-state.
+  2. **P2 (now, agent, read-only — DELIVERABLE, not a throwaway draft):** document **the target data
+     model** — given the current config, *what the model looks like once the streams ingest into DMOs*:
+     which DLOs (DC + MCA + MCE+) populate which DMOs, the resulting entity shape, and **where the model
+     will need NEW parts to load demo data in the production phase**. This is a durable design artifact
+     we build against later. Also draft the IDR match-rule design + Data-Graph JSON. NO writes (no
+     `IND1` PATCH, no graph deploy).
+  3. **P3 (parallel/next, agent):** enable the MCA app (`mca-setup.md` Steps 3–4: Enable MC on `default`
+     data space + deploy Data Kits) → instantiates MCA's canonical IR + Data-Graph objects + the
+     `MarketingCampaign`/`MarketingEmail`/… types.
+  4. **P4 (agent):** hydrate the MCA + MCE+ source DMOs (14 MC streams + the 40 `sfmc_*__dll`) so all
+     three sources hold data before modeling. ⚠️ OPEN: verify the MC-connector sync trigger — may
+     differ from the DC SalesforceDotCom Full-Refresh flow.
+  5. **P5 (agent) — the SINGLE unified modeling pass (the only identity-layer WRITE):** PATCH email/phone
+     **+ MCE+ subscriber-key** match rules onto MCA's **one** canonical Individual ruleset (PATCH
+     auto-publishes + auto-runs → unified profiles in ~1 min *because* DMOs are hydrated); add the
+     Account ruleset; build **one** Data Graph on the canonical `UnifiedIndividual` DMO with all
+     relateds (DC + MCA + MCE+). Read the IDR-suffix-dependent unified DMO name from
+     `GET /ssot/identity-resolutions` AFTER the ruleset settles before finalizing the graph JSON.
+  6. **P6 — FINISH MCE+ against the unified model (human refinement — was under-specified):** once the
+     unified IDR + graph exist, MCE+ still needs completion — **Step 5b Install Marketing Performance**
+     (billing-gated, human confirms the click), point **Basic Personalization at the unified Data Graph**
+     (Step 7 target), and **verify the MC-subscriber-key resolves into unified profiles**. This is a
+     distinct closeout phase, not a footnote to P5.
+  7. **P7 (agent + human):** segments (members `>0` now that DMOs are hydrated) + DC→MC activation to the
+     MedVet activation BU (Phase 4).
+- **Open questions to resolve at runtime:** MC-connector stream sync trigger (P4); Data-Graph build
+  method (CLI vs UI — guides disagree; try CLI first, fall back to browser); whether the unified pass
+  REUSES `IND1` rebuilt on the canonical object or REPLACES it; whether the demo needs SMS/push DMOs
+  hydrated or Email-only suffices.
+
+### 2026-07-13 — CORRECTION: P1 and P3 were already done; the PLAN's premises were wrong
+Two premises the PLAN above was built on turned out false when verified against the live org. Both
+were `org-state` claims from the 2026-07-11 audit (now corrected there too — see the org-state
+"Audit CORRECTION — 2026-07-13" note).
+
+- **P1 "hydrate empty DC DMOs" — NOT needed; DMOs are already hydrated.** Live `COUNT(*)`:
+  `ssot__Individual__dlm` 137,921 · `ssot__PartyIdentification__dlm` 137,921 · `ssot__ContactPointEmail__dlm`
+  68,646 · `ssot__MessageEngagement__dlm` 13,065 · `ssot__WebsiteEngagement__dlm` 8,340 ·
+  `ssot__EmailEngagement__dlm` 6,607. DLO→DMO ingestion ran as a byproduct of the streams running +
+  the MCE+ bundle deploys (the `sfmc_contact_point_email` DLO 68,646 = `ContactPointEmail__dlm`
+  68,646 exactly). **Genuine gaps only:** `Account__dlm`=0 (`Account_Home` stream `lastRunStatus=NONE`,
+  never ran) and `ContactPointAddress__dlm`=0 (no source stream exists — NEW part of the model);
+  `ContactPointPhone__dlm`=36 (sparse).
+- **P3 "enable MCA app" — already ENABLED.** Opened Setup → Marketing Cloud → Assisted Setup → Basic
+  Settings to run it and found "Enable Marketing Cloud" = **Enabled**, all 8 sub-tasks Completed, Data
+  Space bound to `default`, "Deploy Data Streams" = Completed (2026-07-10). The audit's "app not
+  provisioned" rested on a **wrong sentinel** — `MarketingCampaign`/`MarketingEmail`/`ScheduledCommunication`
+  are TYPE-MISSING, but MC-Next/on-core doesn't create those; the objects it DOES create exist
+  (`MarketingForm`, `MarketingLink`, `MarketingConfiguration`, `MarketingTriggerConfig`,
+  `MarketingAppExtension`, `BroadcastCommunication`, `CommSubscriptionConsent`, `ContactPointConsent`).
+  Fixed in `guides/marketing-cloud/mca-setup.md` (VERIFY-the-right-way note) so no future run repeats it.
+- **Stream inventory clarified — 115 total = 75 REST-visible + 40 MCE+ connector.** The
+  `/ssot/data-streams` REST endpoint (and `data-stream list`) return only 75 and are blind to the 40
+  `sfmc_*` connector streams (known stale-list gotcha). By product: **Data Cloud 63** (32 ran+data, 5
+  ran-empty, **26 never-run — all core CRM**: Account/Contact/Case/Lead/Opportunity/Survey*/User*/Agent*),
+  **MCA 12** (all `SUCCESS` but 0 rows — push streams, fill from app runtime, not manually runnable),
+  **MCE+ 40** (14 hold data — subscriber/contact-point/profile/journey dimensions; 26 empty — all the
+  engagement/tracking DEs: opens/clicks/sends/push/sms).
+- **Net effect on the plan:** P1 (hydrate) and P3 (enable MCA) collapse to "already done." The
+  remaining critical path is **P5 unified modeling → P6 MCE+ closeout → P7 activation**. Before P5,
+  the human wants the **CRM-scope + data-model discussion** (the 26 never-run CRM streams + the
+  Account/ContactPointAddress gaps drive which objects the IDR match rules can use). The
+  hydrate-then-model *principle* from the PLAN still holds (IDR needs populated DMOs — and they are).
