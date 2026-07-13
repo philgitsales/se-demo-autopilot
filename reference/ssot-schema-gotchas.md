@@ -36,6 +36,18 @@ Full guide: `guides/data-cloud/identity-resolution.md`.
 
 ---
 
+## Data Lake Objects (`/ssot/data-lake-objects`) — the reliable "did my streams deploy?" signal
+
+| Gotcha | Rule |
+|--------|------|
+| Stream list is stale post-deploy | Right after a data-stream deploy (e.g. an MCE/SFMC starter bundle), `sf data360 data-stream list` and the SSOT `/data-streams` REST list are **stale** — they can still report the pre-deploy count, and return **`connectorType: null`** for every row. Do **not** gate "did it deploy?" on the stream list. |
+| DLO existence is the truth | The reliable done-signal is that the connector's **Data Lake Objects exist** — e.g. `sfmc_*__dll` for the SFMC/MCE connector. Enumerate `/ssot/data-lake-objects` and check for the expected DLO names. |
+| Must paginate | `/ssot/data-lake-objects` returns only ~18–20 rows/page and **ignores a large `limit`**. You **must** follow the response's **`nextPageUrl`** to the end — a single call sees only the first page and will under-count. Loop `nextPageUrl` until it's absent, collect names, then filter. |
+
+Full guide: `guides/marketing-cloud/mce-plus-setup.md` (Step 5a verification).
+
+---
+
 ## Segments (`sf data360 segment` / `/ssot/segments`)
 
 | Gotcha | Rule |

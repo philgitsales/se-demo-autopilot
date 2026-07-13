@@ -7,7 +7,7 @@
 
 | Workstream | Status | Focus |
 |---|---|---|
-| [`fresh-sdo-launch.md`](fresh-sdo-launch.md) | **▶ IN PROGRESS** (Phase 0 + DC ingestion done → next: MCE+ streams) | **Stand up a BRAND-NEW SDO** zero→demo via `guides/MASTER-SETUP.md`. This is the current forward path — *not* more `qbrix_sdo` work. |
+| [`fresh-sdo-launch.md`](fresh-sdo-launch.md) | **▶ IN PROGRESS** (Phase 0 + DC ingestion + all 3 MCE+ bundles done → next: MCA app enablement) | **Stand up a BRAND-NEW SDO** zero→demo via `guides/MASTER-SETUP.md`. This is the current forward path — *not* more `qbrix_sdo` work. |
 
 ## Paused / superseded (qbrix_sdo-specific — not the fresh-org path)
 

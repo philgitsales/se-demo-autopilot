@@ -27,29 +27,23 @@ See `guides/MASTER-SETUP.md` for the full cross-product order.
 
 ---
 
-## 🚩 KNOWN ISSUE — Configuring the connection does NOT create Marketing Cloud data streams
+## Connecting MCE does NOT auto-create streams — deploy the OOTB bundles yourself (formerly a KNOWN ISSUE)
 
-**Symptom:** After completing Step 3 (connection + ingestion BU + data-space mapping all confirmed via API) AND Step 4/5 showing "Create Data Streams for MCE = Completed," Data Cloud still shows **only `SalesforceDotCom`/`IngestApi` (CRM) streams — ZERO from the Marketing Cloud / ExactTarget connector.** No MCE engagement data is flowing.
+**Symptom (how this bites):** After completing Step 3 (connection + ingestion BU + data-space mapping all confirmed via API) AND Step 4/5 showing "Create Data Streams for MCE = Completed," Data Cloud still shows **only `SalesforceDotCom`/`IngestApi` (CRM) streams — ZERO from the Marketing Cloud / ExactTarget connector.** No MCE engagement data is flowing. This is what stalled early builds.
 
-**Key finding:** Configuring the connection (BU + bundles + data-space mapping) is **necessary but NOT sufficient** — it does **not** create or run the actual data streams. Stream *creation* from the selected bundles, and stream *running*, are separate steps that do not happen automatically. The Marketing-Performance page's "**Create Data Streams for Marketing Cloud Engagement = Completed**" checkmark is **misleading**: it reports the prereq as satisfied while producing zero streams.
+**Root cause:** Configuring the connection (BU + bundles + data-space mapping) is **necessary but NOT sufficient** — it does **not** create or run the actual data streams. The Marketing-Performance page's "**Create Data Streams for Marketing Cloud Engagement = Completed**" checkmark is **misleading**: it reports the prereq as satisfied while producing zero streams.
 
-**Ordering discovery (important):** the data-space mapping PATCH (`addBusinessUnitsToDataSpaces`) hard-fails with *"No business unit configured for ingestion"* if attempted before the ingestion BU is set. It **succeeds immediately once the UI has set the ingestion BU.** So the dependency chain is: **UI sets ingestion BU → THEN data-space mapping works (API or UI) → THEN streams must still be created + run separately.**
+**The fix (confirmed working):** the MCE connector streams are created by manually running the **Data Cloud → Data Streams → New → Marketing Cloud** wizard **once per OOTB starter bundle** (Email Studio, MobilePush, MobileConnect). It is the *real* stream creator, distinct from (and unrelated to) the "Completed" checkmark. **Full click-path + verification: Step 5a below ("Create the MCE connector data streams").**
 
-**MCA vs. MCE — why this is confusing:**
+**Ordering discovery (still important):** the data-space mapping PATCH (`addBusinessUnitsToDataSpaces`) hard-fails with *"No business unit configured for ingestion"* if attempted before the ingestion BU is set. It **succeeds immediately once the UI has set the ingestion BU.** So the dependency chain is: **UI sets ingestion BU → data-space mapping works (API or UI) → THEN deploy the bundle streams via the New → Marketing Cloud wizard.**
+
+**MCA vs. MCE — why this was confusing:**
 - A Q-Brix run installs **Marketing Cloud Advanced (MCA)** — "Marketing Cloud on Core," running natively on the SDO on Data Cloud. The **data kits** (Step 4) are MCA's *on-core Data Cloud model* (DMOs/fields/mappings) — that's why they can show "Deployed" (the Q-Brix provisioning date) even though the MCE connection is brand new. They're empty model scaffolding.
 - **Marketing Cloud Engagement (MCE / ExactTarget)** is a *separate platform* (`mc.exacttarget.com`). **MCE+ (Step 3) is the bridge** that pipes ExactTarget data into that on-core model.
-- So "kits deployed" (model ready) ≠ "MCE data flowing." The missing MC streams are the gap between the two.
+- So "kits deployed" (model ready) ≠ "MCE data flowing." The missing MC streams are the gap between the two — closed by deploying the bundles (Step 5).
+- ⚠️ **Two different "New Data Stream" cards look similar — pick the right one:** the source picker offers both **"Marketing Cloud"** ("Starter data bundles and Data Extensions") and **"Installed Data Kits & Packages."** Use **Marketing Cloud** — it rides on the SSOT MCE connection from Step 3 and creates the `sfmc_*__dll` connector DLOs. "Installed Data Kits & Packages" operates on the MCA data-kit layer and is the wrong path for MCE streams.
 
-**How to VERIFY whether streams are flowing (any org):**
-```bash
-# Shape of a problem: only CRM connectors, none from the MC/ExactTarget connector
-sf data360 data-stream list -o <org> 2>/dev/null | grep -i "marketing\|exacttarget"
-```
-
-**Next actions to investigate when this bites:**
-1. Find where MCE bundle → data stream *creation* actually happens (Marketing Performance "Go to Data Streams → New → Marketing Cloud" may be the real creator, distinct from the "Completed" checkmark; or a data-kit deploy tied to the ingestion BU).
-2. Once streams exist, run them (async, likely UI — same as the CRM streams in the DC-optimization Phase 1).
-3. Re-verify: `sf data360 data-stream list` should then show `MarketingCloud`/`ExactTarget`-connector streams populating engagement DMOs.
+**How to VERIFY whether the MCE streams exist (any org):** do **NOT** rely on `sf data360 data-stream list` or the SSOT `/data-streams` REST list — right after a deploy they are **stale** (may still show the pre-deploy count) and return **`connectorType: null`** for every row. **The reliable done-signal is that the `sfmc_*__dll` Data Lake Objects exist** — enumerate `/ssot/data-lake-objects` (paginated) and filter for `sfmc_`. See `reference/ssot-schema-gotchas.md` → "Data Lake Objects" and Step 5a's verification block.
 
 ---
 
@@ -199,7 +193,7 @@ The `add*BusinessUnitsToDataSpaces` objects take `{ "mid": "<MID>", "dataspaceNa
   "addBusinessUnitsToDataSpaces": [ { "mid": "<MID>", "dataspaceName": "default" } ] }
 ```
 
-> **Dependency chain:** UI sets ingestion BU → THEN data-space mapping works (API PATCH or UI). **BUT** even with all three (ingestion BU + data-space mapping + activation BU) configured, **no MC data streams are created/running** — see the 🚩 KNOWN ISSUE at the top of this guide. Connection config ≠ data flowing.
+> **Dependency chain:** UI sets ingestion BU → THEN data-space mapping works (API PATCH or UI). **BUT** even with all three (ingestion BU + data-space mapping + activation BU) configured, **no MC data streams are created/running** — connection config ≠ data flowing. You must deploy the OOTB starter bundles yourself in **Step 5a** (see also the "connecting MCE does NOT auto-create streams" section at the top of this guide).
 
 ---
 
@@ -226,7 +220,7 @@ Basic Settings has three cards:
 
 - `sf data360 data-kit` CLI exists but only exposes `status` / `dependencies` / `undeploy` — **no `install`/`deploy` verb**. So triggering a kit install is UI-only.
 - No SSOT REST list endpoint for kits (`/ssot/marketing-data-kits` → `NOT_FOUND`; `/ssot/data-kits` hangs). Kits are packaged metadata (`DataKitObjectTemplate`/`DataKitObjectDependency`), not an SSOT resource.
-- `sf data360 data-stream list` shows current streams — on a Q-Brix'd org these are typically all `SalesforceDotCom`/`IngestApi` connectors (the CRM kit); the MC-connector streams are created by these kits.
+- `sf data360 data-stream list` shows current streams — on a Q-Brix'd org these are typically all `SalesforceDotCom`/`IngestApi` connectors (the CRM kit). ⚠️ These Step 4 data kits deploy MCA's **on-core model** (DMOs/fields/mappings); they do **NOT** create the MCE `sfmc_*__dll` **connector** streams. Those come only from the separate **Step 5a** wizard (Data Streams → New → Marketing Cloud bundle) — see the resolved section at the top of this guide.
 
 #### What a Q-Brix'd org typically looks like
 
@@ -239,18 +233,55 @@ Basic Settings has three cards:
 
 ---
 
-### Step 5 — Install Marketing Performance
+### Step 5 — Create MCE connector streams (5a) + Install Marketing Performance (5b)
 
-> **Q-Brix note:** prerequisites (data streams + Tableau perm set) are usually pre-done. The one deliberate action is the single **Install** click.
+> **Q-Brix note:** the Tableau perm set is usually pre-done, but **Q-Brix does NOT deploy the MCE connector data streams** — the deliberate actions here are **(5a)** deploying the OOTB starter bundles and **(5b)** the single credit-consuming **Install** click.
 
-Guide: Setup → Marketing Cloud → Marketing Features → **Marketing Performance** → Go to Data Streams → New → Marketing Cloud → map MC BUs to Data Space(s) → select **Email Studio start** bundle + **SFMC Journey Activity Run**; repeat for **MobileConnect** (required for SDO). Then **Install** the Marketing Performance app (3–5 min) → assign the permission set.
+Step 5 has **two distinct actions** that are easy to conflate:
+- **5a — Create the MCE connector data streams** (the OOTB starter bundles). This is the sub-flow that actually creates the `sfmc_*__dll` streams — the fix for the formerly-KNOWN-ISSUE at the top of this guide. **Q-Brix does NOT pre-deploy these** (the "Create Data Streams = Completed" checkmark is misleading) — deploy them yourself. **Full click-path below.**
+- **5b — Install the Marketing Performance app** (the single credit-consuming **Install** click + perm set). Covered further down.
 
 > ⚠️ Per guide "Demo Considerations": existing Data Cloud orgs with MCE-ingested data won't show in the new Reports/Dashboards until the 260 release.
+
+---
+
+#### Step 5a — ⭐ Create the MCE connector data streams (the real stream creator)
+
+Run the wizard **once per OOTB starter bundle** the demo needs. Each bundle is an independent deploy:
+
+| Bundle | Deploy when the demo needs… |
+|---|---|
+| **Email Studio** | email sends/opens/clicks/bounces, journeys, subscribers (almost always) |
+| **MobileConnect** | SMS |
+| **MobilePush** | mobile push / in-app |
+
+**Click-path (repeat per bundle):**
+1. Data Cloud app → **Data Streams** tab → **New**. *(If the tab lands on Home instead of the list, click **Data Streams** a second time.)*
+2. Source picker → choose the **Marketing Cloud** card ("Starter data bundles and Data Extensions") — **NOT** "Installed Data Kits & Packages" (see the ⚠️ at the top of this guide; that card is the MCA data-kit layer and is the wrong path). → **Next**.
+3. **BU → Data Space mapping** — the wizard **pre-fills** your ingestion BU → your data space from the Step 3 connection. Confirm → **Next**.
+4. **Pick the bundle.** ⚠️ **Selection technique (this trips people up):** click the **card body / its text**, *not* the radio button and *not* by aria-label — a radio-node click and a mere blue *focus* border do **not** register as selected. **The real "selected" signal is a blue checkmark on the card** (plus a solid blue border). Click **Next** without it and you get *"Please select data bundle."* → **Next**.
+5. **Select Data Streams** — the bundle's DLOs are listed, pre-checked. **`SFMC Journey Activity Run` is a *shared* DLO** — deploy it **once** with your first bundle (Email Studio), then leave it **deselected** on the later bundles, where it comes up pre-DEselected. → **Next**.
+6. **Field review** — fields are System-defined / read-only; nothing to change. → **Next**. ⚠️ On this last step the primary button **relabels from `Next` to `Deploy`** (it's the same UI element) — that's the deploy step, not an error.
+7. **Deploy.** The wizard shows "N new data streams will be created." Confirm.
+
+⚠️ **Deploy-click registration signal (important — prevents a billing-relevant double-deploy):** a deploy that *registered* **greys out** the Deploy button and shows a **"Processing X of Y"** spinner. If the button **stays active with no spinner** and no DLOs appear after ~2–3 min, the click **never actioned** (a known browser-automation friction) — that "never-actioned" state is safe to re-click. But the moment you see the greyed button / "Processing" / any new DLOs, the deploy is running — **do NOT re-click.** Full deploy takes ~2–3 min; **Full-Refresh DLOs land last**, so a couple may lag the rest by a minute.
+
+**VERIFY (per bundle) — the ONLY reliable done-signal:**
+Do **not** trust `sf data360 data-stream list` or the SSOT `/data-streams` REST list to confirm this — right after a deploy they are **stale** (may still show the pre-deploy count) and return **`connectorType: null`** for every row (see `reference/ssot-schema-gotchas.md` → "Data Lake Objects"). The reliable signal is that the **`sfmc_*__dll` Data Lake Objects exist.** Page through `/ssot/data-lake-objects` (it returns only ~18–20 rows/page and ignores a large `limit` — you **must** follow `nextPageUrl` to the end) and filter for `sfmc_`:
+```bash
+# first page; then loop on the response's nextPageUrl until absent, collecting names, then grep sfmc_
+sf api request rest "/services/data/v64.0/ssot/data-lake-objects?limit=200&offset=1" -o <org>
+```
+Each bundle contributes a fixed set of `sfmc_*__dll` DLOs — Email Studio ≈ subscriber / campaign / contact_point_email / email_* (template, publication, engagement bounce/click/open/send/…) / ees_email_snapshot / einstein_email_scores / journey; MobileConnect ≈ sms_* + contact_point_phone; MobilePush ≈ push_* + contact_point_app + ees_push_snapshot / einstein_push_scores. When the expected `sfmc_*` DLOs for a bundle are present, that bundle is deployed. **Record this org's exact DLO names + per-bundle counts in `org-state/<alias>.md`** (they're org-state, not procedure).
+
+---
+
+#### Step 5b — Install Marketing Performance
 
 #### The page
 
 From the guided-setup hub (`/lightning/setup/UnifiedMarketingAssistantHome/home`), left nav: **Marketing Cloud → Assisted Setup → Marketing Features → Marketing Performance**. The panel has three sections:
-1. **Prerequisites** — a checklist. On a Q-Brix'd org all items typically show `Completed`, including the guide's "**Create Data Streams for Marketing Cloud Engagement**" (the Email Studio start / SFMC Journey / MobileConnect bundles) — **Q-Brix pre-deploys these**, so the guide's "Go to Data Streams → New → select bundles" sub-flow is not needed. (Optional: Personalization, Web Tracking, Flow Performance — also typically `Completed`; Email/SMS Conversion Reporting toggles = Off by default.)
+1. **Prerequisites** — a checklist. ⚠️ The item "**Create Data Streams for Marketing Cloud Engagement**" often shows `Completed` on a Q-Brix'd org, **but that checkmark is misleading — it does NOT mean the `sfmc_*__dll` streams exist.** You must deploy the starter bundles yourself via **Step 5a** above (verify by DLO existence, not by this checkmark). (Optional: Personalization, Web Tracking, Flow Performance — typically `Completed`; Email/SMS Conversion Reporting toggles = Off by default.)
 2. **Install Marketing Performance** — an **`Install`** button. ⚠️ On-screen warning: *"Using the Marketing Performance feature consumes Data Cloud credits, which can increase your bill."* This is the one deliberate action.
 3. **Assign Marketing Performance Permissions** — needs **Tableau Next Included App Business User** perm set → assigned in Step 1.
 
@@ -318,7 +349,7 @@ sf api request rest "/services/data/v64.0/ssot/identity-resolutions/<rulesetId>"
 # lastJobStatus: NEW → IN_PROGRESS → SUCCESS (auto)
 ```
 
-> ⚠️ **Data caveat:** `ssot__PartyIdentification__dlm` will have **0 rows** until MC Subscriber Key data lands (tied to the 🚩 KNOWN ISSUE: no MCE data flowing). The ruleset config is correct and live, but it resolves 0 profiles until MC engagement data reaches the PartyIdentification DMO. This is expected scaffolding, not a failure.
+> ⚠️ **Data caveat:** `ssot__PartyIdentification__dlm` will have **0 rows** until MC Subscriber Key data lands (i.e. until the Step 5a connector streams are deployed AND have run with data). The ruleset config is correct and live, but it resolves 0 profiles until MC engagement data reaches the PartyIdentification DMO. This is expected scaffolding, not a failure.
 
 ---
 
@@ -379,7 +410,8 @@ sf data360 data-graph get -o <org> -n <graphName> --json
 | 2 Data Cloud Setup | ⚠️ Partial | streams UI-gated, rest CLI/REST | done in the Data Cloud workstream |
 | 3 Connect MC Engagement | ⚠️ 2 manual UI touches | direct URL `MultipleMcSetup/home` + New/Save programmatic; **row-1 credential login (MFA)** manual; **row-2 ingestion-BU + bundles** manual (UI wizard); then **data-space + activation BUs set via PATCH** | one-time per org. Ordering: UI sets ingestion BU FIRST → then `addBusinessUnitsToDataSpaces` + `addActivationBusinessUnits` PATCHes both succeed (they no-op before the ingestion BU exists) |
 | 4 Data Kits | ✅ pre-done by Q-Brix | UI-only if ever needed (no CLI install verb) | data space confirmed, MC enabled, kits deployed; Email kit may show cosmetic "Update Available" |
-| 5 Marketing Performance | ⚠️ 1 UI click | prereqs pre-done (streams + perm set); Install button is UI-only & unresponsive to automation | human clicks Install; verify via hub card green check (1/1) |
+| 5a MCE connector streams | ⚠️ UI wizard, 1 run per bundle | Data Streams → New → **Marketing Cloud** card → bundle (Email Studio / MobileConnect / MobilePush) → Deploy | NOT Q-Brix pre-done. Select the card by clicking its **body/text** (confirm blue **checkmark**); `SFMC Journey Activity Run` deploys once (shared). **Verify by `sfmc_*__dll` DLO existence** — the stream list is stale post-deploy |
+| 5b Marketing Performance | ⚠️ 1 UI click | perm set pre-done; Install button is UI-only & unresponsive to automation | human clicks Install; verify via hub card green check (1/1) |
 | 6 IR "MC Subscriber Key" | ✅ Yes — REST | `POST /ssot/identity-resolutions` | fully programmatic; auto-publishes+runs; needs `partyIdentificationInfo.partyName` |
 | 7 Data Graph | ✅ Yes — CLI | `sf data360 data-graph create -o <org> -f <def.json>` | NOT UI-only. Repo template is a broken stub — see Step 7 payload gotchas |
 
@@ -393,7 +425,11 @@ sf data360 data-graph get -o <org> -n <graphName> --json
 | PATCH `JSON_PARSER_ERROR: Unrecognized field "ingestionBusinessUnits"` | GET read-field names aren't valid PATCH input | Use the `add*`/`remove*` write verbs (see BU-mapping block) |
 | PATCH `JSON_PARSER_ERROR: Unrecognized field "businessUnit"` | Wrong nested key in data-space object | Use `{ "mid": ..., "dataspaceName": ... }` |
 | PATCH `BAD_REQUEST — No business unit configured for ingestion` | Data-space mapping attempted before the ingestion BU exists | Set the ingestion BU FIRST via the UI wizard ("select BUs to ingest"), THEN the `addBusinessUnitsToDataSpaces` PATCH succeeds |
-| Connection fully configured but **0 Marketing Cloud data streams** in Data Cloud | Connection config (BU + bundles + data-space map) does not create/run streams; the "Create Data Streams = Completed" checkmark is misleading | OPEN — see 🚩 KNOWN ISSUE at top of guide. Stream creation + run is a separate step still being investigated |
+| Connection fully configured but **0 Marketing Cloud data streams** in Data Cloud | Connection config (BU + bundles + data-space map) does not create/run streams; the "Create Data Streams = Completed" checkmark is misleading | **RESOLVED** — deploy the OOTB starter bundles yourself via **Step 5a** (Data Streams → New → **Marketing Cloud** card → bundle → Deploy). Verify by `sfmc_*__dll` DLO existence, not by the checkmark |
+| Bundle wizard: **"Please select data bundle"** after clicking Next (a bundle *looked* selected) | A blue *focus* border ≠ selected; clicking the radio node / by aria-label doesn't register | Click the card **body / its text**. The real selected signal is a blue **checkmark** on the card (+ solid blue border), then Next |
+| Post-deploy: `sf data360 data-stream list` / SSOT `/data-streams` shows the OLD count and `connectorType: null` | The stream list is **stale** right after a bundle deploy and never reports connector type reliably | Don't gate on the stream list. Confirm via **`sfmc_*__dll` DLO existence** — page all of `/ssot/data-lake-objects` (follow `nextPageUrl`; ~18–20 rows/page) and filter `sfmc_` |
+| Bundle deploy click "succeeds" but no DLOs appear after minutes | Browser-automation friction: the Deploy click didn't action (button stayed **active**, no spinner) | Distinguish states: registered = button **greys** + "Processing X of Y". Still-active + no spinner = never actioned (safe to re-click). Greyed/spinner/any new DLO = running → do NOT re-click. Full-Refresh DLOs land last |
+| Data Streams **tab click lands on Home**, not the stream list | Known nav behavior | Click the **Data Streams** tab a second time |
 | SOAP `The Request Property(s) IsActive do not match ... AccountUser` | Wrong property name | Use `ActiveFlag` |
 | `sf data360 data-graph create` — unsure of flags (`create --help` shows none) | oclif auto-help is stripped for all `create` subcommands | Flags come from shared base: `-o` (req), `-f` (JSON def), `--api-version` (default 66.0). Read `sf data360 man data-graph create` |
 | Data graph `create` succeeds but never builds / stays empty | A node is missing its `type` field | Every node (root + relateds) needs `type` ∈ derived/bridge/standard/custom/calculated. Missing `type` = silent build failure |

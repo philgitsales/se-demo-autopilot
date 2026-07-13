@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Guide (spine) | `guides/MASTER-SETUP.md` (Phase 0→4), entered via `guides/00-prerequisites/new-sdo-onboarding.md` |
-| Current Step | **MCE+ Step 3 DONE (connection fully wired) → BLOCKED at the KNOWN ISSUE: MCE connector streams not yet created (UI-gated Steps 4–5)** — see 2026-07-11 MCE+ note |
-| Status | **▶ IN PROGRESS** (as of 2026-07-11) |
-| Last Updated | 2026-07-11 |
+| Current Step | **MCE+ Step 5a DONE — ALL 3 MCE-connector bundles deployed (Email Studio 18 + MobileConnect 9 + MobilePush 13 = 40 SFMC DLOs). KNOWN ISSUE fully closed; guide harvested.** Next: **MCA app enablement (Phase 2)** — starts with the license/entitlement Slack request (human). — see 2026-07-13 note |
+| Status | **▶ IN PROGRESS** (as of 2026-07-13) |
+| Last Updated | 2026-07-13 |
 
 > **▶ THIS IS WHAT WE'RE WORKING ON NEXT.** Stand up a **brand-new SDO** from zero to a working
 > Data Cloud + Marketing Cloud demo stack, following `guides/MASTER-SETUP.md` **in order**. This run
@@ -14,11 +14,12 @@
 > that org's remaining items are its own state (see `org-state/qbrix_sdo.md`), not this workstream.
 
 > **⚠️ DON'T LOSE THE GOAL — "streams in" is a MILESTONE, not "done."** The current pass gets the
-> MCE+ *data streams* flowing (MCE+ Steps 1–5). **Substantial setup still remains for BOTH marketing
+> MCE+ *data streams* flowing (MCE+ Steps 1–5**a**). **Substantial setup still remains for BOTH marketing
 > clouds before the stack is done** — do not read "streams in" as complete:
-> - **MCE+ remaining after this pass:** Step 6 (MC-Subscriber-Key match rule) + Step 7
->   (personalization Data Graph) — **deferred on purpose** into the unified modeling pass, to be folded
->   into MCA's canonical IR + Data Graph (never parallel objects).
+> - **MCE+ remaining after this pass:** Step 5b (Install Marketing Performance — the billing-gated
+>   Install click, **deferred**) + Step 6 (MC-Subscriber-Key match rule) + Step 7
+>   (personalization Data Graph). Steps 6–7 are **deferred on purpose** into the unified modeling pass,
+>   to be folded into MCA's canonical IR + Data Graph (never parallel objects).
 > - **MCA — entirely remaining (not touched this pass):** the app isn't enabled at all
 >   (`MarketingCampaign`/`MarketingEmail`/`ScheduledCommunication` types missing, zero
 >   Unified-Marketing perm-set assignments, no canonical Data Graph). Needs the license/entitlement
@@ -28,8 +29,8 @@
 > - **Unified modeling pass (after the MCA app exists):** ONE IDR + ONE Data Graph across DC + MCA +
 >   MCE+, then Phase 4 activation.
 >
-> **Full order:** DC ingestion (done) → **MCE+ streams (now, Steps 1–5)** → **MCA app** → unified
-> modeling → activation.
+> **Full order:** DC ingestion (done) → **MCE+ streams (done, Steps 1–5a)** → **MCA app** → unified
+> modeling (incl. MCE+ 5b/6/7) → activation.
 
 ---
 
@@ -98,7 +99,7 @@ Do **not** guess these. Ask, then proceed.
 - SF org browser login + authorize the CLI connected app (Phase 0).
 - MC OAuth + MFA — only if the new SDO has its own MC tenant (Phase 3).
 - MCA license/entitlement request via the Slack workflow (MCA Step 1 — human submits the form).
-- The **Install** click for Marketing Performance (MCA Step 8 / MCE+ Step 5) — billing-impacting;
+- The **Install** click for Marketing Performance (MCA Step 8 / MCE+ Step 5b) — billing-impacting;
   agent verifies state, human confirms the click. Do NOT re-click on an already-installed org.
 
 ---
@@ -198,3 +199,91 @@ Do **not** guess these. Ask, then proceed.
 - **Next:** resolve stream creation (Steps 4–5) — decide UI-driven-by-human vs. revive automation vs.
   attempt after MCA app enablement (the KNOWN ISSUE may be tied to MCA-side provisioning). Discussion
   pending. Steps 6–7 remain deferred regardless.
+
+### 2026-07-13 — MCE stream-creation method SOLVED (Option B); blocked only on the browser MCP
+- **The KNOWN ISSUE is now understood** (Slackbot-confirmed, closes what `qbrix_sdo` left open):
+  after connecting MCE + data-source setup, the data streams **do not auto-appear — you must manually
+  deploy them from the OOTB data bundles.** Two ways:
+  - **Option A — Basic Settings → "Install the Marketing Data Kits" → Update:** 1-click, installs ALL
+    kits. **REJECTED for our goal** — that card operates on the **MCA on-core data-kit layer** (the
+    kits already deployed here: the `IngestApi`/`StreamingApp` streams), and its "Create Data Streams
+    for MCE = Completed" checkmark is the misleading one. Ambiguous/wrong for creating an *MCE-connector*
+    stream. (User flagged this risk explicitly — correct.)
+  - **✅ Option B — Data Cloud → Data Streams → New → Marketing Cloud connector — CHOSEN.** This is
+    unambiguously MCE: it builds on our SSOT connection `1WMHp000000kIMkOAM`
+    (`connectorType: SalesforceMarketingCloud`), pre-fills the connection, and lists the bundles. Flow:
+    New → **Marketing Cloud** → map MedVet BU `523019897` → `default` data space → select **Email Studio**
+    bundle (+ **SFMC Journey Activity Run** if offered) → Next → Deploy; **repeat for MobileConnect**.
+    (Bundle labels seen in the connection wizard were email / mobile connect / mobile push — select
+    whatever the picker offers; all engagement bundles are safe.)
+- **Mechanism decided — browser wizard, not CLI:** `sf data360 data-stream create -f <file>`
+  (`POST /ssot/data-streams`) DOES exist, but needs a JSON definition file and we have **no reference
+  payload for a Marketing-Cloud *bundle*-based stream** — authoring blind = thrash. (`data-kit` has no
+  deploy verb, only status/dependencies/undeploy — matches the guide.) The **wizard is
+  self-documenting** (pre-fills connection, lists bundles) and the safe path; doing it once via UI also
+  lets us harvest the real payload into a reusable CLI JSON for the guide later.
+- **🔴 BLOCKER — browser MCP down:** frontdoor to `/lightning/n/standard-DataStreams` failed with
+  `UI error 500: "Object has been destroyed"` twice (even a trivial example.com navigate then failed
+  the same way). The MCP had briefly recovered earlier this session, then died again — it's flaky and
+  not drivable from the agent side right now. **Hard-stopped after 2 failures.** No org change occurred
+  (failed at navigation, before any wizard step). **Baseline unchanged: 0 `SalesforceMarketingCloud`-
+  connector streams** (`sf data360 data-stream list` — this going > 0 is the success signal).
+- **Guardrails when the deploy runs:** the wizard may warn "consumes Data Cloud credits / increases
+  your bill" — expected/OK here, but confirm before proceeding. STOP if the wizard appears to touch MCA
+  kits rather than the MCE connector.
+- **Two resume paths:** (1) **user drives Option B in their own browser, agent verifies** via
+  `sf data360 data-stream list` after each deploy (the reliable split all session); or (2) revive the
+  AI Expert Suite app / browser MCP, then the agent drives. **Immediate task before either: fix the
+  browser MCP.**
+
+### 2026-07-13 — MCE+ Steps 4–5 EXECUTED — Option B deploy SUCCEEDED, KNOWN ISSUE CLOSED
+- **Browser MCP fixed:** the app-restart worked; the only lingering symptom was a bad deep-link
+  (`/lightning/n/standard-DataStreams` → "Page doesn't exist"). Fix was to land on the plain Lightning
+  home (`/lightning/page/home`) and click the **Data Streams** tab in the Data Cloud app nav — no
+  custom-tab name to guess. Browser automation drove the whole wizard cleanly after that.
+- **Option B ran end-to-end (agent-driven browser):** Data Streams → **New** → **Marketing Cloud**
+  ("Starter data bundles and Data Extensions") → Next. Wizard **pre-filled** BU `MedVet_523019897` →
+  data space `default` (rode on our SSOT connection `1WMHp000000kIMkOAM` — confirmed Option B is the
+  MCE-specific path, distinct from the "Installed Data Kits & Packages" card = the rejected Option A).
+  → "Successfully added mappings" → **Starter Data Bundles** step showed exactly the 3 MCE bundles
+  (MobilePush 18 / **Email Studio 19** / MobileConnect 14 streams). Selected **Email Studio** →
+  Select Data Streams (18 of 19 pre-checked, all `SFMC …523019897`) → field review → **Deploy**.
+- **Deploy:** "18 new data streams will be created"; ran ~2–3 min ("Processing 1 of 2" → "2 of 2"),
+  then auto-navigated to the `SFMC Subscriber 523019897` stream detail — **Ingest, Active**, DLO
+  `sfmc_subscriber_523019897__dll`, 9/13 fields mapped. No "consumes credits" warning appeared.
+- **VERIFIED (ground truth):** all **18 SFMC DLOs** now exist (`/ssot/data-lake-objects`, paged) —
+  `sfmc_{subscriber, ent_profile_attribute, campaign, contact_point_email, email_template,
+  email_publication, email_unsubscribe, email_complaint, email_bulk_message, email_engagement_bounce/
+  click/open/not_sent/send, ees_email_snapshot, einstein_email_scores, journey, journey_activity}
+  _523019897__dll`. This is the **first time the KNOWN ISSUE has been cleared** (it's what stalled
+  `qbrix_sdo`).
+- **⚠️ Verification gotcha (fold into the guide):** immediately post-deploy, `sf data360 data-stream
+  list` AND the SSOT `/data-streams` REST list were **stale** (still 75 rows) and `connectorType`
+  came back **`null`** for every row — so the stream list is NOT a reliable confirm for MCE streams.
+  **The reliable done-signal is the `sfmc_*__dll` DLOs existing.**
+- **Next decisions:** (a) do we also deploy **MobilePush** + **MobileConnect** bundles (same wizard,
+  one run each) — depends on whether the demo needs SMS/push, or is email enough for now? (b) then
+  **MCA app enablement** (Phase 2) → unified modeling. Steps 6–7 remain deferred into the unified pass.
+- **Harvest TODO:** the guide should get the Option-B click-path + the DLO-existence verification +
+  the stale-list gotcha. (Left for the guide-update pass; org-state already updated.)
+
+### 2026-07-13 — Remaining 2 bundles deployed + guide harvest DONE
+- **MobileConnect + MobilePush deployed** via the same Marketing Cloud wizard (one run each), each
+  verified by DLO existence. Totals now: **Email Studio 18 + MobileConnect 9 + MobilePush 13 = 40
+  `sfmc_*_523019897__dll` DLOs.** `SFMC Journey Activity Run` confirmed as a **shared** DLO
+  (auto-deselected on the 2nd/3rd bundles — deployed once with Email Studio). Full per-bundle DLO
+  inventory is in `org-state/phil_new_claude_org_v1.md`.
+- **Wizard friction captured:** bundle card must be selected by clicking its **body/text** (confirm by
+  blue **checkmark** — a focus border alone doesn't register, else "Please select data bundle"); on
+  the field-review step the button **relabels `Next` → `Deploy`**; a Deploy click that didn't register
+  leaves the button **active with no spinner** (vs greyed + "Processing X of Y" when it did) — MobilePush
+  needed one safe re-click; Full-Refresh DLOs land last.
+- **Guide harvest COMPLETE:** `guides/marketing-cloud/mce-plus-setup.md` — flipped the 🚩 KNOWN ISSUE
+  to ✅ RESOLVED, split Step 5 into **5a (deploy connector streams — full Option B click-path)** + **5b
+  (Install Marketing Performance)**, added the card-selection technique, the shared-DLO note, the
+  deploy-registration signal, the DLO-existence verification, and 5 new troubleshooting rows. Added a
+  durable **"Data Lake Objects"** section to `reference/ssot-schema-gotchas.md` (stale-stream-list +
+  pagination gotcha, org-agnostic). All org IDs/counts stayed in org-state.
+- **Next: MCA app enablement (Phase 2)** per `guides/marketing-cloud/mca-setup.md` — begins with the
+  license/entitlement Slack-workflow request (human submits the form). MCE+ Steps 6–7 remain deferred
+  into the unified modeling pass.
