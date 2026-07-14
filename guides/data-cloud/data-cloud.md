@@ -187,35 +187,53 @@ sf data360 data-stream list -o <org> 2>/dev/null
 
 ---
 
-## Step 3: Trigger Data Stream Sync (UI-gated, but AGENT-EXECUTABLE via browser)
+## Step 3: Trigger Data Stream Sync (AGENT-EXECUTABLE via CLI — no UI, no human)
 
-> **This is UI-only at the platform level — but an AGENT can do it end-to-end with the `browser` MCP. Do NOT hand this to a human.** Reproducible playbook below: on a freshly Q-Brix'd SDO expect a couple dozen dormant streams to run, all profile DMOs populated, ~15 min total. The exact stream count and per-org numbers go in `org-state/<alias>.md`; the browser flow is identical on any org.
+> **The preferred path is now fully programmatic: flip the stream's `RefreshFrequency` off `NONE` and let the platform's own scheduler run it — zero UI clicks, zero human action.** On a freshly Q-Brix'd SDO expect a couple dozen dormant CRM pull streams sitting at `RefreshFrequency=NONE` / `ImportRunStatus=NONE` (fresh SDOs ship periodic refresh OFF to save credits). Per-org stream counts and result numbers go in `org-state/<alias>.md`; the method below is identical on any org.
 
-**Why the CLI can't do it**: The SalesforceDotCom connector rejects non-interactive runs:
+**The immediate-*run* trigger is hard-blocked; the *schedule* is not.** The SalesforceDotCom connector rejects on-demand runs:
 ```
 "Connector type SalesforceDotCom is not allowed to run in non-interactive mode"
 ```
-Confirmed dead ends (don't waste time re-testing): `sf data360 data-stream run`, REST `POST /ssot/data-streams/<name>/actions/run`, Apex callout, refresh-frequency config — ALL fail. The CLI command is just a thin wrapper over the REST endpoint that rejects it, so if the CLI fails the REST call fails identically. **Skip straight to the browser.**
+This is a **by-design server-side policy on the run action** (`POST /ssot/data-streams/<name>/actions/run`) — confirmed dead ends, don't re-test: `sf data360 data-stream run`, that REST endpoint, an Apex callout, and the `ssot` `refreshConfig` PATCH. The on-demand-run-via-API fix is unshipped future work. **BUT** the block guards only the manual-run trigger — it does **not** guard *schedule configuration*. Setting a refresh schedule on the `DataStream` sObject turns on the platform's own scheduler, which then syncs the stream in batch mode without ever calling the blocked action. This is how an agent hydrates CRM streams with no browser at all.
 
-### The agent playbook (copy this exactly)
+### Method A — programmatic schedule (PREFERRED — no UI, no human)
 
-This is the reliable, reproducible path. On a fresh SDO the numbers/IDs differ but every step is identical. The general browser techniques used here (frontdoor auth, record-ID navigation, a11y-tree clicking) are documented once in **`reference/browser-automation-tips.md`** — this section is the worked Data-Cloud application of them.
+On a fresh SDO the IDs/counts differ but every step is identical.
 
-**① Find which streams need running** — the real signal is `lastRunStatus`, NOT `status` (status is always `ACTIVE` even when never synced):
+**① Find which streams need running** — the signal is `ImportRunStatus` (NOT the always-`ACTIVE` status field, and NOT `RefreshFrequency`). `DataStream` is a queryable standard object:
 ```bash
-sf data360 data-stream list -o <org> --json 2>/dev/null | python3 -c "
-import json,sys
-d=json.load(sys.stdin); rows=d.get('result',d)
-if isinstance(rows,dict): rows=rows.get('data',rows.get('dataStreams',[]))
-none=[r.get('name') for r in rows if r.get('lastRunStatus')=='NONE']
-print(f'{len(none)} streams never run:'); [print(' -',n) for n in sorted(none)]"
+sf data query -o <org> -q "SELECT Id, Name, RefreshFrequency, RefreshMode, ImportRunStatus, LastRefreshDate FROM DataStream WHERE ImportRunStatus='NONE' ORDER BY Name" --json
+# IDs look like 1dsKa000000D1pVIAS. RefreshFrequency=NONE → no schedule set; ImportRunStatus=NONE → never synced.
 ```
 
-**② Get the DataStream record IDs** (needed for direct-navigation URLs — far more reliable than clicking through the list view, which paginates and renders in a cramped viewport):
+**② Set a short-interval schedule** on each stream you want to hydrate. `RefreshFrequency` and `RefreshMode` are updateable picklists; `ImportRunStatus`/`LastRefreshDate` are platform-set (read-only). Use a short interval so the first cycle fires within minutes and you can reset quickly:
 ```bash
-sf data query -q "SELECT Id, Name FROM DataStream WHERE Name IN ('Account_Home','Contact_Home',...)" -o <org> --json
-# DataStream is a queryable standard object. IDs look like 1dsKa000000D1pVIAS.
+sf data update record -s DataStream -i <streamId> -o <org> -v "RefreshFrequency=MINUTES_15"
+# RefreshMode is already UPSERT on fresh CRM streams — leave it. Against an empty DLO, UPSERT loads every
+# record as new (equivalent to the UI's "Full Refresh" for a first sync). Valid RefreshFrequency values:
+# MINUTES_5, MINUTES_15, MINUTES_30, HOURLY, EVERY_4_HOURS, EVERY_12_HOURS, DAILY, WEEKLY, MONTHLY (NONE = off).
 ```
+
+**③ Wait for the platform scheduler to fire** (~5–10 min for the first cycle), polling read-only until `ImportRunStatus` moves off `NONE`:
+```bash
+sf data query -o <org> -q "SELECT Name, ImportRunStatus, LastRefreshDate FROM DataStream WHERE Id='<streamId>'" --json
+# NONE → SUCCESS (a stream may pass briefly through PENDING / IN_PROGRESS / EXTRACTING). FAILURE / ERROR = investigate.
+```
+
+**④ RESET the schedule to `NONE` once one cycle has landed** — CRITICAL. A live `MINUTES_15` schedule re-runs every 15 min and keeps spending Data Cloud credits. For one-time demo hydration you want exactly one cycle, so turn it back off the moment `ImportRunStatus=SUCCESS`:
+```bash
+sf data update record -s DataStream -i <streamId> -o <org> -v "RefreshFrequency=NONE"
+# Then verify ALL targeted streams read RefreshFrequency=NONE — that is what stops ongoing credit spend.
+```
+
+> **Credit note:** each refresh cycle consumes Data Cloud credits (same cost as a manual UI run). The **set → let-one-cycle-land → reset-to-`NONE`** pattern bounds it to a single cycle per stream. Get explicit go-ahead before running, and never leave a demo stream on a live schedule.
+>
+> **Canary first when doing many streams:** schedule ONE stream, confirm the write persists and a cycle actually fires + hydrates its DMOs, then batch the rest. This de-risks the write and caps credit exposure if anything is off.
+
+### Method B — browser UI (FALLBACK — only if Method A is ever blocked)
+
+Use this only if the sObject schedule write is rejected in some future org. On a fresh SDO the numbers/IDs differ but every step is identical. The general browser techniques used here (frontdoor auth, record-ID navigation, a11y-tree clicking) are documented once in **`reference/browser-automation-tips.md`** — this section is the worked Data-Cloud application of them. Get the stream IDs from Method A ① first.
 
 **③ Authenticate the browser (THE KEY TRICK).** The `browser` MCP is NOT logged into the org — navigating to a Lightning URL just bounces to the login screen. Bridge the CLI's existing auth into the browser with a frontdoor URL:
 ```bash
@@ -243,6 +261,8 @@ sf org open -o <org> --path "/lightning/o/DataStream/home" --url-only
 > - **Full vs Incremental:** use **Full Refresh** for a first-ever sync (empty DLO — delete+insert all). Use **Incremental** for routine re-syncs later (insert new + update existing).
 > - **This is repetitive but fast** — ~6 tool calls per stream, ~15 min for all 26. Just power through them one at a time; there is no working bulk "refresh all" in this release.
 > - A `tools-*` **subagent cannot help** — those agent types don't have the `browser` MCP. Do it in the main session yourself.
+> - **The page-level `Refresh Now` button flickers in/out of the a11y tree** on the DataStream Lightning record page — a re-render timing quirk, not an auth/permission block. Symptom: `browser_wait --selector "Refresh Now"` returns *Found*, yet `browser_a11y_tree query="Refresh Now"` returns 0 nodes and `browser_click` reports *Not found* moments later. On the record-detail page the record-action bar also frequently collapses its buttons into TWO generic **`More`** overflows (highlights-panel + feed), neither of which is the record action menu — so the detail-page path can be unreliable end-to-end. Verify the run actually started via the API (`lastRunStatus` → `PENDING`/`RUNNING`), not the UI — a failed/no-op click leaves it at `NONE`.
+> - **PREFER the list-view row-action menu over the record-detail button — it's markedly more stable.** From `/lightning/o/DataStream/home`, each row has a **`Show Actions`** caret button (one per row, e.g. `role=button name="Show Actions"` inside the row's last `gridcell`). Click it → a stable `role=menu` opens containing a `role=menuitem name="Refresh Now"` (alongside Add Source Fields / Edit Data Stream / Delete Data Stream / etc.). This menu does NOT flicker the way the detail-page button does. Click the `Refresh Now` menuitem → the Full/Incremental refresh modal follows. Gotchas on this path: (1) the list defaults to **"Recently Viewed"** and **re-sorts on every reload** — locate the target row by its accessible name (`Select item <Stream>_Home`) rather than a fixed position, and note Recently-Viewed may not list every stream (switch to the **All** list view if a stream is missing); (2) after clicking the menuitem, `browser_wait` ~3s and re-query for the modal (`Full Refresh|Incremental|Refresh Now|Cancel`) before asserting it opened — the menuitem node detaches once clicked, so a stale re-read of it does NOT confirm the click landed. Always confirm via API `lastRunStatus`, never by UI appearance.
 
 ### How to verify:
 ```bash

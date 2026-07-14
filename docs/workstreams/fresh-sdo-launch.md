@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Guide (spine) | `guides/MASTER-SETUP.md` (Phase 0→4), entered via `guides/00-prerequisites/new-sdo-onboarding.md` |
-| Current Step | **Data-model verified + hydration is the gate (2026-07-13/14).** The DLO→DMO **mapping layer is fully built across all 3 products — by TWO actors** (Q-Brix built CRM/DC + MCA on 07-10; OUR MCE+ bundle deploy auto-mapped the `sfmc_*` DLOs into the canonical DMOs on 07-13 — NOT the Q-Brix) (Individual←7 sources, MessageEngagement←12, EmailEngagement←10, etc. — see `guides/data-cloud/data-model.md` + org-state map). **The model is DONE; the only remaining data gap is HYDRATION:** 3 CRM pull streams never ran (`Account_Home`/`Contact_Home`/`Lead_Home` = `NONE`), which is why `Account__dlm`/`ContactPointAddress__dlm`=0. **Next action = run those CRM pull streams → verify DMO counts climb → THEN one simple IR + one Data Graph** (match rules kept deliberately simple — MCE contacts won't match CRM, so no fancy cross-source reconciliation). MCA push streams (12) can't be manually run (app-runtime only); MCE+ empties are source-empty. See the 2026-07-13 data-model note below. |
-| Status | **▶ IN PROGRESS** (as of 2026-07-13) |
-| Last Updated | 2026-07-13 |
+| Current Step | **CRM streams HYDRATED (2026-07-14) — modeling (IR + Data Graph) is now the only remaining gap.** The DLO→DMO mapping layer is fully built across all 3 products, and as of 2026-07-14 the 4 identity+sales CRM pull streams (`Account_Home`/`Contact_Home`/`Lead_Home`/`Opportunity_Home`) have **RUN → `SUCCESS`** via the programmatic schedule method (see 2026-07-14 note): `Account__dlm` 0→91 · `Lead__dlm` 377 · `Opportunity__dlm` 685 · `ContactPointAddress__dlm` 0→612 · `ContactPointPhone__dlm` 648 · `Individual__dlm` 138,442. The 22 service/survey/user streams were intentionally skipped. **Next action = Step C: ONE simple IR ruleset + ONE Data Graph** on the canonical unified Individual (match rules kept deliberately simple — MCE contacts won't match CRM). |
+| Status | **▶ IN PROGRESS** (as of 2026-07-14) |
+| Last Updated | 2026-07-14 |
 
 > **▶ THIS IS WHAT WE'RE WORKING ON NEXT.** Stand up a **brand-new SDO** from zero to a working
 > Data Cloud + Marketing Cloud demo stack, following `guides/MASTER-SETUP.md` **in order**. This run
@@ -419,3 +419,27 @@ gotcha). Live counts + this org's per-source breakdown stay in `org-state/phil_n
 2. **Step B — confirm the model** against live mappings (done for the demo DMOs; re-verify post-hydration).
 3. **Step C — ONE simple IR + ONE Data Graph** on the canonical unified Individual, match rules kept
    minimal. No parallel `IND1` ruleset.
+
+### 2026-07-14 — Step A DONE: 4 CRM streams RUN + hydrated via a NEW programmatic method (no UI)
+- **Result:** ran `Account_Home` / `Contact_Home` / `Lead_Home` / `Opportunity_Home` → all
+  `ImportRunStatus=SUCCESS`. Hydration (live `COUNT(*)`): `Account__dlm` 0→**91** · `Lead__dlm`
+  **377** · `Opportunity__dlm` **685** · `ContactPointAddress__dlm` 0→**612** · `ContactPointPhone__dlm`
+  36→**648** · `ContactPointEmail__dlm` **69,167** · `Individual__dlm` **138,442**. The 22
+  service/survey/user streams were intentionally left un-run (not consumed by the marketing stack).
+- **METHOD BREAKTHROUGH — the browser click is no longer needed.** Prior sessions were blocked on the
+  flaky UI `Refresh Now` button (flickers in/out of the a11y tree). A 7-agent discovery sweep this
+  session found a **fully programmatic, no-UI path**: the on-demand *run* action is hard-blocked for
+  SalesforceDotCom connectors (`"not allowed to run in non-interactive mode"` — by-design, confirmed
+  via CLI man pages + connector source + Slack SMEs), **but setting a refresh SCHEDULE is not blocked.**
+  Flipping the `DataStream` sObject's `RefreshFrequency` off `NONE`
+  (`sf data update record -s DataStream -i <id> -v "RefreshFrequency=MINUTES_15"`) turns on the
+  platform's own scheduler, which fired the first cycle in ~5–10 min with zero clicks.
+- **Pattern used (now codified as Method A in `guides/data-cloud/data-cloud.md` Step 3; browser demoted
+  to Method B fallback):** canary on `Account_Home` → verify hydration → batch the other 3 → **reset all
+  to `RefreshFrequency=NONE` once one cycle landed** (a live schedule keeps re-running + spending credits;
+  confirmed `Account_Home` re-fired once at `MINUTES_15` before I reset it). All 4 verified back at
+  `NONE` — no ongoing credit spend. New memory: `crm-data-stream-run-via-schedule-not-api`.
+- **This directly advances the "user does as little as possible" goal:** stream hydration is now a
+  scriptable CLI step on any future org — no human, no browser.
+- **Next: Step C — the single unified modeling pass** (one IR ruleset + one Data Graph on the canonical
+  unified Individual; keep match rules simple). DMOs are now hydrated, so IDR will produce real profiles.

@@ -9,7 +9,8 @@
 > colleague-confirmed (2026-07-07) but has **not yet been proven by a single clean fresh-SDO run in
 > this sequence** — the reference org was built partly out of order (see the sequencing notes in the
 > MCE+ guide and `org-state/<alias>.md`). A live verification pass HAS confirmed: Phase 0 (prereqs),
-> the Q-Brix DLO→DMO model for CRM/DC + MCA, and the Phase 3 MCE+ connector-stream deploy all hold.
+> the Q-Brix DLO→DMO model for CRM/DC + MCA, **Phase 1 CRM-stream hydration (via the programmatic
+> schedule method — see Phase 1 below)**, and the Phase 3 MCE+ connector-stream deploy all hold.
 > **NOT yet built:** the canonical Individual + Account IR rulesets and the Data Graph (Phase 2's
 > identity half), and Phase 4 activation. Treat the order as authoritative and the per-phase
 > "expected on a Q-Brix org" notes as provisional until a fresh run confirms them. Concrete per-org
@@ -70,10 +71,20 @@ segments → Calculated Insights.
 | Calculated Insights deep-dive | `guides/data-cloud/calculated-insights.md` |
 | Deployable stream/DMO metadata | `reference/deployable-metadata.md` (`force-app/`) |
 
+> **Running CRM (SalesforceDotCom) pull streams — use the programmatic SCHEDULE method, not the UI.**
+> The on-demand *run* action is hard-blocked for these connectors (`"not allowed to run in
+> non-interactive mode"`), but setting a refresh *schedule* is not. Flip the `DataStream` sObject's
+> `RefreshFrequency` off `NONE` (`sf data update record -s DataStream -i <id> -v
+> "RefreshFrequency=MINUTES_15"`), let one cycle land, then reset to `NONE` to stop credit spend — no
+> browser needed. Full method (Method A) + the browser fallback (Method B) in
+> `guides/data-cloud/data-cloud.md` Step 3.
+
 **Gate to Phase 2 (shape of success — re-derive via each guide's VERIFY block):**
-- **All CRM pull streams run to SUCCESS (0 dormant)** — no stream at `lastRunStatus=NONE`. (Note the
-  40 MCE+ `sfmc_*` connector streams are invisible to `/ssot/data-streams`; account for them
-  separately — 115 total vs. 75 REST-visible.)
+- **All demo-relevant CRM pull streams run to SUCCESS** — no *needed* stream at `lastRunStatus=NONE`.
+  (Streams whose DMOs the marketing stack doesn't consume — e.g. service/survey/user objects — may be
+  left dormant by design; record which were run vs. skipped in `org-state/<alias>.md`.) Note the 40
+  MCE+ `sfmc_*` connector streams are invisible to `/ssot/data-streams`; account for them separately —
+  115 total vs. 75 REST-visible.
 - **Core profile DMOs populated** (`count > 0` — use `SELECT COUNT(*) c FROM "ssot__…__dlm"`;
   `COUNT(Id)` fails on DMOs): Individual, Account, ContactPointEmail, ContactPointPhone,
   ContactPointAddress all `> 0` once the Account/Contact/Lead pull streams have run.
