@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Guide (spine) | `guides/MASTER-SETUP.md` (Phase 0→4), entered via `guides/00-prerequisites/new-sdo-onboarding.md` |
-| Current Step | **CRM streams HYDRATED (2026-07-14) — modeling (IR + Data Graph) is now the only remaining gap.** The DLO→DMO mapping layer is fully built across all 3 products, and as of 2026-07-14 the 4 identity+sales CRM pull streams (`Account_Home`/`Contact_Home`/`Lead_Home`/`Opportunity_Home`) have **RUN → `SUCCESS`** via the programmatic schedule method (see 2026-07-14 note): `Account__dlm` 0→91 · `Lead__dlm` 377 · `Opportunity__dlm` 685 · `ContactPointAddress__dlm` 0→612 · `ContactPointPhone__dlm` 648 · `Individual__dlm` 138,442. The 22 service/survey/user streams were intentionally skipped. **Next action = Step C: ONE simple IR ruleset + ONE Data Graph** on the canonical unified Individual (match rules kept deliberately simple — MCE contacts won't match CRM). |
-| Status | **▶ IN PROGRESS** (as of 2026-07-14) |
+| Current Step | **Individual IR PUBLISHED + cross-platform merge PROVEN (2026-07-14) — Data Graph is the next build (PAUSED for a plan).** CRM streams hydrated (see below). The canonical Individual ruleset `IND1` is **PUBLISHED** with Exact Email + Exact Phone rules, ran to `SUCCESS` → `UnifiedssotIndividualInd1__dlm` = **69,766** unified profiles, with **exactly 6 verified CRM↔MCE cross-platform merges** (a deliberately-seeded overlapping set — see org-state Step C note for the rationale; MCE and CRM populations were otherwise disjoint). **Next action = the ONE canonical Data Graph** over Unified Individual — currently **PAUSED** pending a researched plan (need to confirm what the MCA/MCE+ tail steps require of the graph before building). Deliberately deferred: Account IR ruleset + MC-Subscriber-Key rule (MCE-only, 0 cross-platform payoff). |
+| Status | **▶ IN PROGRESS** (as of 2026-07-14) — Step C (Individual IR) done; Data Graph paused for plan |
 | Last Updated | 2026-07-14 |
 
 > **▶ THIS IS WHAT WE'RE WORKING ON NEXT.** Stand up a **brand-new SDO** from zero to a working
@@ -443,3 +443,26 @@ gotcha). Live counts + this org's per-source breakdown stay in `org-state/phil_n
   scriptable CLI step on any future org — no human, no browser.
 - **Next: Step C — the single unified modeling pass** (one IR ruleset + one Data Graph on the canonical
   unified Individual; keep match rules simple). DMOs are now hydrated, so IDR will produce real profiles.
+
+### 2026-07-14 — Step C (Individual IR) DONE: published, ran, cross-platform merge PROVEN
+- **Published the canonical Individual ruleset `IND1`** (`1irHp000000kDDkIAM`) with two match rules —
+  **Exact Email** + **Exact Phone** (both `exactnormalized`). Job → `lastJobStatus=SUCCESS`,
+  `UnifiedssotIndividualInd1__dlm` = **69,766** unified profiles (~50% consolidation, mostly
+  MCE-internal email dupes — expected). This is THE canonical Individual ruleset; MCA + MCE+ fold into
+  it, never a parallel one.
+- **Cross-platform proof — exactly 6 CRM↔MCE merges, no over-merge.** The CRM and MCE populations were
+  **disjoint** (no naturally-shared email/phone), so a correct ruleset merged 0 across platforms. Rather
+  than loosen the rules (→ false merges), we **seeded 6 CRM Contacts whose emails match existing MCE
+  subscriber emails** (`@*.exacttargettest.com`), re-ran `Contact_Home`, then published. Verified: exactly
+  6 `UnifiedRecordId`s span both `Salesforce_Home` and `SFMC*` — the seeded set (Carlton, Sturgeon,
+  Friedman, Elias, Fanning, Newsome), each linking 1 CRM Contact + the same MCE subscriber. **Full seed
+  rationale + the 6 IDs + re-verify query are in `org-state/phil_new_claude_org_v1.md` → "Step C" note**
+  (documented per the instruction that future agents understand *why* we seeded — it's demo scaffolding,
+  not organic data; do not "clean it up"). Org-agnostic recipe added to
+  `guides/data-cloud/identity-resolution.md` → "Demonstrating a CROSS-PLATFORM merge".
+- **MC-Subscriber-Key match rule — deliberately LEFT OFF.** Schema is now solved (see MCE+ guide Step 6),
+  but subscriber keys are MCE-only → 0 cross-platform payoff. Add-it-later recipe (a PATCH to `IND1`,
+  never a parallel ruleset) is in `identity-resolution.md` → "Optional: matching on a platform-native key".
+- **Next: the ONE canonical Data Graph** over Unified Individual — **PAUSED** pending a researched plan
+  (confirm what the MCA Step 5 / MCE+ Step 7 + Basic Personalization tail steps require of the graph
+  before building, so we build it right the first time).

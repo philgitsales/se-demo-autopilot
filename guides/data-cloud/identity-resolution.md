@@ -268,7 +268,7 @@ If `source_count > 1` for any UnifiedRecordId, that means IDR successfully merge
 
 ## Common Scenarios
 
-### Single Source (our case)
+### Single Source
 - All records come from one CRM → consolidation rate = 0%
 - Every source record gets its own unique UnifiedRecordId
 - IDR still creates the unified graph (useful for activation with contact points)
@@ -283,6 +283,74 @@ If `source_count > 1` for any UnifiedRecordId, that means IDR successfully merge
 # Ingest API data with overlapping emails → IDR will match and consolidate
 # The consolidation rate will increase from 0%
 ```
+
+---
+
+## Demonstrating a CROSS-PLATFORM merge (seeding overlapping records)
+
+> **Why this exists (read before removing seed data).** A multi-source org can still show **zero
+> cross-platform merges** if the sources describe **disjoint populations** — e.g. the CRM contacts
+> and the Marketing Cloud subscribers are real people, but *different* real people, with no shared
+> email or phone. IDR is working correctly in that case; there is simply nothing to merge across the
+> two platforms. For a demo, the headline "one unified profile spanning CRM **and** Marketing Cloud"
+> then has nothing to point at. **The fix is not a looser match rule** (that causes false merges) —
+> it is to introduce a small, deliberate set of records that genuinely exist on both sides.
+
+**The recipe (org-agnostic):**
+
+1. **Confirm the gap first.** Group the identity-link DMO by `UnifiedRecordId__c` and check whether
+   *any* unified profile spans two different `ssot__DataSourceId__c` values that belong to different
+   *platforms* (not two DLOs of the same platform). If the count is 0, you have disjoint populations.
+   ```bash
+   # unified profiles that link BOTH a CRM source AND a marketing source (adjust source names to your org)
+   sf api request rest "/services/data/v64.0/ssot/query" -o <org> --method POST --body '{"sql":
+     "SELECT COUNT(*) FROM (SELECT UnifiedRecordId__c FROM <UnifiedLink…__dlm> GROUP BY UnifiedRecordId__c
+      HAVING SUM(CASE WHEN ssot__DataSourceId__c = '\''<CRM_SOURCE>'\'' THEN 1 ELSE 0 END) > 0
+         AND SUM(CASE WHEN ssot__DataSourceId__c LIKE '\''<MKTG_SOURCE_PREFIX>%'\'' THEN 1 ELSE 0 END) > 0)"}' 2>/dev/null
+   ```
+2. **Seed a handful (5–10) of overlapping records on the CRM side** whose **email and/or phone
+   already exist on the marketing side.** Pull real contact keys/emails from the marketing platform,
+   then create matching CRM Contacts with the *same* email + E.164 phone. Keep it small and use
+   professional demo names (NTO / Cumulus Financial / MedVet personas).
+3. **Re-run the source stream** that feeds those CRM records so the seeded rows land in the
+   Contact-Point DMOs (see `guides/data-cloud/data-cloud.md` Step 3 — the programmatic schedule
+   method; reset `RefreshFrequency=NONE` after one cycle).
+4. **Confirm the overlap landed** — the seeded emails should now appear in the Contact-Point DMO from
+   **both** data sources — *then* publish/re-run the ruleset.
+5. **Verify the merge, and verify it is EXACT.** The cross-platform count from step 1 should now
+   equal the number of records you seeded — **no more** (more would mean the match rule is
+   over-merging). Each merged `UnifiedRecordId__c` should link one CRM source record + the matching
+   marketing source record(s).
+
+> **This is intentional demo scaffolding, not real data — document it.** Record in
+> `org-state/<alias>.md` exactly which records were seeded (IDs + the persona names), why (to make the
+> cross-platform merge visible in the demo), and note it in the ruleset's `description` so a future
+> agent doesn't mistake the merge for organically-overlapping production data or "clean up" the seed.
+
+---
+
+## Optional: matching on a platform-native key (e.g. MC Subscriber Key)
+
+You can add a match rule on each platform's **native identifier** (in addition to email/phone) so the
+demo can say "we matched on every platform's own key." For Marketing Cloud Engagement, that key is the
+**Subscriber Key**, matched via `ssot__PartyIdentification__dlm`. **Weigh it before adding:** a
+subscriber-key rule only dedupes *within* that platform (the key doesn't exist in CRM), so it adds
+**no** cross-platform merges beyond what email/phone already produce — it is a talking-point rule, not
+a consolidation rule. Leave it off unless the demo narrative specifically calls for "matched on the
+native key of each system."
+
+**To add it later** (folds into the *same* canonical ruleset — never a parallel one): PATCH the
+ruleset to append a `PartyIdentification` match rule. The criterion **requires** a nested
+`partyIdentificationInfo.partyName` and must **NOT** include `partyIdentificationType`. Full working
+payload + the schema-discovery notes are in `guides/marketing-cloud/mce-plus-setup.md` Step 6 — reuse
+that criterion inside a PATCH to the existing ruleset rather than a fresh POST:
+```json
+{ "entityName": "ssot__PartyIdentification__dlm", "fieldName": "ssot__IdentificationNumber__c",
+  "matchMethodType": "exact", "caseSensitiveMatch": false, "shouldMatchOnBlank": false,
+  "partyIdentificationInfo": { "partyName": "MC Subscriber Key" } }
+```
+Requires `ssot__PartyIdentification__dlm` to be hydrated (the MCE+ connector streams must have run
+with data), or it resolves 0 additional profiles.
 
 ---
 
