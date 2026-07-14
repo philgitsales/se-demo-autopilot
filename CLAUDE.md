@@ -166,6 +166,7 @@ before starting work**, and update it as you make progress.
 | Live per-org state (IDs, counts, open issues) | `org-state/<alias>.md` |
 | Cross-product setup order | `guides/MASTER-SETUP.md` |
 | Data Cloud setup | `guides/data-cloud/` |
+| Data model (which DMOs, fed by which sources) | `guides/data-cloud/data-model.md` |
 | Marketing Cloud Advanced / Engagement+ | `guides/marketing-cloud/` |
 | DC → MC activation | `guides/data-cloud/data-cloud-to-marketing-cloud.md` |
 | Reusable schemas / gotchas / API access | `reference/` (see `reference/README.md`) |

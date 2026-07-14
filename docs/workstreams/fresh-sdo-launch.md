@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Guide (spine) | `guides/MASTER-SETUP.md` (Phase 0→4), entered via `guides/00-prerequisites/new-sdo-onboarding.md` |
-| Current Step | **P1 + P3 turned out ALREADY DONE (verified 2026-07-13).** DC profile/engagement DMOs are hydrated (Individual 137,921 · ContactPointEmail 68,646 · engagement DMOs in the thousands — the "empty DMOs" premise was wrong). **MCA app is ENABLED** (Basic Settings page: Enabled + Data Space bound + Deploy Data Streams Completed — the "app not provisioned" audit was wrong). **Next: the unified modeling pass (P5) — configure the canonical Individual IR ruleset (`matchRules:[]` today) → publish → run → 0-then-N unified profiles.** Precede with the CRM-scope + data-model discussion (which objects to hydrate/match). See the 2026-07-13 CORRECTION note. |
+| Current Step | **Data-model verified + hydration is the gate (2026-07-13/14).** The DLO→DMO **mapping layer is fully built across all 3 products — by TWO actors** (Q-Brix built CRM/DC + MCA on 07-10; OUR MCE+ bundle deploy auto-mapped the `sfmc_*` DLOs into the canonical DMOs on 07-13 — NOT the Q-Brix) (Individual←7 sources, MessageEngagement←12, EmailEngagement←10, etc. — see `guides/data-cloud/data-model.md` + org-state map). **The model is DONE; the only remaining data gap is HYDRATION:** 3 CRM pull streams never ran (`Account_Home`/`Contact_Home`/`Lead_Home` = `NONE`), which is why `Account__dlm`/`ContactPointAddress__dlm`=0. **Next action = run those CRM pull streams → verify DMO counts climb → THEN one simple IR + one Data Graph** (match rules kept deliberately simple — MCE contacts won't match CRM, so no fancy cross-source reconciliation). MCA push streams (12) can't be manually run (app-runtime only); MCE+ empties are source-empty. See the 2026-07-13 data-model note below. |
 | Status | **▶ IN PROGRESS** (as of 2026-07-13) |
 | Last Updated | 2026-07-13 |
 
@@ -16,10 +16,12 @@
 > **⚠️ DON'T LOSE THE GOAL — the remaining work is the IDENTITY/MODELING pass, then activation.**
 > As of 2026-07-13 the ingestion + enablement layers are further along than earlier notes assumed
 > (two 2026-07-11 audit claims were disproven — see the CORRECTION note). What's actually left:
-> - **DC ingestion — DONE + DMOs hydrated:** profile/engagement DMOs populated (Individual 137,921 /
->   ContactPointEmail 68,646 / engagement DMOs in the thousands). Genuine gaps: `Account__dlm`=0
->   (`Account_Home` stream never ran) and `ContactPointAddress__dlm`=0 (no source stream — a NEW part
->   of the model). MCE+ connector streams: 40 DLOs, 14 hold data.
+> - **DC ingestion — DONE + DMOs hydrated + MODEL fully mapped:** profile/engagement DMOs populated
+>   (Individual 137,921 / ContactPointEmail 68,646 / engagement DMOs in the thousands). The DLO→DMO
+>   **mapping layer is comprehensively built across all 3 products** (verified 2026-07-13). Genuine
+>   gaps are purely **un-run CRM pull streams**: `Account__dlm`=0 and `ContactPointAddress__dlm`=0
+>   because `Account_Home`/`Contact_Home`/`Lead_Home` = `NONE` (`ContactPointAddress` IS mapped — 4
+>   CRM sources — earlier "no source stream" note was wrong). MCE+ connector streams: 40 DLOs, 14 hold data.
 > - **MCA app — ENABLED (not "entirely remaining"):** Basic Settings page shows Marketing Cloud
 >   **Enabled**, Data Space bound to `default`, Deploy Data Streams **Completed** (2026-07-10). Real
 >   MC-Next objects exist (`MarketingForm`/`MarketingLink`/`MarketingConfiguration`/`BroadcastCommunication`).
@@ -378,3 +380,42 @@ were `org-state` claims from the 2026-07-11 audit (now corrected there too — s
   the human wants the **CRM-scope + data-model discussion** (the 26 never-run CRM streams + the
   Account/ContactPointAddress gaps drive which objects the IDR match rules can use). The
   hydrate-then-model *principle* from the PLAN still holds (IDR needs populated DMOs — and they are).
+
+### 2026-07-13 — DATA-MODEL verified: the model is already built; hydration (3 CRM streams) is the gate
+Human redirected the plan: **IDR is NOT the priority** (MCE contacts won't match CRM records, so
+cross-source matching buys nothing now — **keep match rules dead simple**). The real concern is the
+**data model** — which DMOs get populated, from which sources, clearly labeled by product (CRM/DC vs
+MCA vs MCE+), and **discoverable/extensible** for future data points. Also: **fully run all runnable
+streams BEFORE creating the graph/IDR.**
+
+**What the live mapping check found (via `/ssot/data-model-object-mappings?dmoDeveloperName=<dmo>`):**
+the **DLO→DMO mapping layer is comprehensively built across all three products — but by TWO actors,
+not the Q-Brix alone.** The mapping `developerName` epoch-millis suffixes split cleanly (verified
+2026-07-14): CRM/DC (19) + MCA (14) maps carry **2026-07-10** timestamps (Q-Brix); all 39 MCE+
+(`sfmc_*`) maps carry **2026-07-13** timestamps — created by **OUR starter-bundle deploy**, which
+auto-maps `sfmc_*` DLOs into the *canonical* `ssot__` DMOs (not parallel ones). ⚠️ Earlier notes
+saying "the Q-Brix already built the model" were imprecise — the Q-Brix did NOT set up MCE+.
+Every demo-critical DMO has multi-source mappings wired:
+- `Individual` ← **7** sources · `MessageEngagement` ← **12** · `EmailEngagement` ← **10** ·
+  `EngagementTopic` ← **19** · `ContactPointEmail`/`ContactPointPhone` ← **5** each ·
+  `ContactPointAddress` ← **4 (all CRM)** · `Account` ← 2.
+- **This corrects org-state's "ContactPointAddress has no source stream" claim** — it's fully mapped
+  (Account/Contact/Lead/Prospect_Home); it's empty only because those `_Home` streams are un-run.
+
+**Consequence — the model work is DONE; the gap is purely hydration.** The empty DMOs
+(`Account__dlm`, `ContactPointAddress__dlm`, sparse `ContactPointPhone__dlm`) all trace to **3 CRM
+pull streams with `lastRunStatus=NONE`: `Account_Home`, `Contact_Home`, `Lead_Home`.** (Prospect_Home
+and the `*_c_Home` engagement streams already ran.)
+
+**Deliverable produced:** `guides/data-cloud/data-model.md` — org-agnostic target-model map (Mermaid
+diagram + product matrix + extend-the-model recipe + VERIFY block + the mapping≠data / hydration
+gotcha). Live counts + this org's per-source breakdown stay in `org-state/phil_new_claude_org_v1.md`.
+
+**Revised sequence (agreed shape, pending go-ahead on stream-run):**
+1. **Step A — hydrate runnable streams:** run `Account_Home` + `Contact_Home` + `Lead_Home` (and
+   retry the 5 ran-empty), verify `Account__dlm` / `ContactPointAddress__dlm` counts climb. Decide
+   handling of the 12 MCA push streams (leave empty vs seed via Ingestion API) and the source-empty
+   MCE+ DEs — these can't be "run" the same way, so "run them all" ≠ one action.
+2. **Step B — confirm the model** against live mappings (done for the demo DMOs; re-verify post-hydration).
+3. **Step C — ONE simple IR + ONE Data Graph** on the canonical unified Individual, match rules kept
+   minimal. No parallel `IND1` ruleset.

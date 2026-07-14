@@ -16,7 +16,11 @@
 
 **The correct order is: fully set up Marketing Cloud Advanced (MCA) first, THEN install MCE+ and integrate it into MCA's existing Data Graph and Identity Resolution — not the other way around.**
 
-MCA establishes the **canonical** Identity Resolution ruleset and Data Graph. MCE+ should *add its match keys and related objects into MCA's canonical graph + IDR* rather than standing up parallel identity objects. If you build in the wrong order (MCE+'s Step 6 ruleset and Step 7 Data Graph *before* MCA is verified complete), you get **identity-model fragmentation** — two unified-individual DMOs, two rulesets — see the Known Issue below.
+MCA establishes the **canonical** Identity Resolution ruleset and Data Graph. MCE+ should *add its match keys and related objects into MCA's canonical graph + IDR* rather than standing up parallel identity objects.
+
+**The ordering rule is scoped to the identity layer — it does NOT apply to DMO mapping:**
+- **DMO/mapping layer — order-independent.** Deploying the MCE+ connector bundles (Step 5a) maps the `sfmc_*` DLOs into the **canonical** `ssot__*` DMOs regardless of whether MCA ran first (observed on the reference org — every `sfmc_*` mapping targets a canonical `ssot__*__dlm`, never a parallel DMO). So doing MCE+ streams before MCA does **not** fragment the DMO layer.
+- **IR-ruleset + Data-Graph layer — MCA FIRST.** This is the *only* layer the ordering protects. If you build MCE+'s Step 6 ruleset and Step 7 Data Graph *before* MCA is verified complete, you get **identity-model fragmentation** — two rulesets, two unified-individual DMOs (a ruleset/graph problem, not a DMO-mapping problem). See the Known Issue below.
 
 **Intended order for a fresh SDO:**
 1. **Data Cloud** to completion & verification (streams run, DMOs populated).
@@ -40,7 +44,7 @@ See `guides/MASTER-SETUP.md` for the full cross-product order.
 **MCA vs. MCE — why this was confusing:**
 - A Q-Brix run installs **Marketing Cloud Advanced (MCA)** — "Marketing Cloud on Core," running natively on the SDO on Data Cloud. The **data kits** (Step 4) are MCA's *on-core Data Cloud model* (DMOs/fields/mappings) — that's why they can show "Deployed" (the Q-Brix provisioning date) even though the MCE connection is brand new. They're empty model scaffolding.
 - **Marketing Cloud Engagement (MCE / ExactTarget)** is a *separate platform* (`mc.exacttarget.com`). **MCE+ (Step 3) is the bridge** that pipes ExactTarget data into that on-core model.
-- So "kits deployed" (model ready) ≠ "MCE data flowing." The missing MC streams are the gap between the two — closed by deploying the bundles (Step 5).
+- So "kits deployed" (model ready) ≠ "MCE data flowing." The missing MC streams are the gap between the two — closed by deploying the bundles (Step 5). **Deploying a bundle also maps its `sfmc_*` DLOs straight into the canonical `ssot__*` DMOs — no separate DMO-mapping step is required** (verify per the VERIFY block; confirm each maps to a canonical `ssot__*__dlm`, not a parallel DMO).
 - ⚠️ **Two different "New Data Stream" cards look similar — pick the right one:** the source picker offers both **"Marketing Cloud"** ("Starter data bundles and Data Extensions") and **"Installed Data Kits & Packages."** Use **Marketing Cloud** — it rides on the SSOT MCE connection from Step 3 and creates the `sfmc_*__dll` connector DLOs. "Installed Data Kits & Packages" operates on the MCA data-kit layer and is the wrong path for MCE streams.
 
 **How to VERIFY whether the MCE streams exist (any org):** do **NOT** rely on `sf data360 data-stream list` or the SSOT `/data-streams` REST list — right after a deploy they are **stale** (may still show the pre-deploy count) and return **`connectorType: null`** for every row. **The reliable done-signal is that the `sfmc_*__dll` Data Lake Objects exist** — enumerate `/ssot/data-lake-objects` (paginated) and filter for `sfmc_`. See `reference/ssot-schema-gotchas.md` → "Data Lake Objects" and Step 5a's verification block.
@@ -50,7 +54,7 @@ See `guides/MASTER-SETUP.md` for the full cross-product order.
 ## Prerequisites
 
 - Q-Brix'd SDO provisioned **after Mon Nov 10, 2025** (earlier SDOs lack the MCE+ licenses).
-- Data Cloud provisioned & populated (see `guides/data-cloud/data-cloud.md` + `docs/post-data-cloud-deployment-optimizations.md`).
+- Data Cloud provisioned & populated (see `guides/data-cloud/data-model.md` for the source→DMO map, plus `guides/data-cloud/data-cloud.md` + `docs/post-data-cloud-deployment-optimizations.md`).
 - An MC Engagement user with: **Marketing Cloud Admin** role, **Administrator** role, **API User** enabled, **Enterprise 2.0** account type. (Verify in MC Engagement > Setup > Users. Record the MC user, account name, and BU MID in `org-state/<alias>.md`.)
 
 ---
@@ -301,11 +305,15 @@ The authoritative completion signal is on the Marketing Cloud setup assistant hu
 
 ### Step 6 — Create Identity Resolution Ruleset "MC Subscriber Key"  (FULLY PROGRAMMATIC — REST)
 
-> **Architectural note:** this ruleset is distinct from any email/phone ruleset. Per the sequencing
-> guidance, on a fresh SDO you should add this **subscriber-key match rule to MCA's canonical
-> ruleset** rather than creating a separate one. The standalone-ruleset procedure below is what to
-> do if you're building MCE+ independently — treat the result as provisional until the MCA audit
-> settles the canonical identity model. Record the ruleset ID in `org-state/<alias>.md`.
+> **Architectural note — this is the layer where ordering matters.** The DMO mapping for MCE+ is
+> already done (the Step 5a bundle deploy auto-mapped `sfmc_*` DLOs into the canonical DMOs,
+> order-independent). This **ruleset**, by contrast, is the identity layer that MUST build on MCA's
+> canonical model. Per the sequencing guidance, on a fresh SDO you should add this
+> **subscriber-key match rule to MCA's canonical ruleset** rather than creating a separate one. The
+> standalone-ruleset procedure below is the fallback for building MCE+ independently — if you use it
+> before MCA is complete, treat the result as **provisional** and **merge it into MCA's canonical
+> ruleset** once the MCA identity model is settled; never leave two rulesets. Record the ruleset ID
+> in `org-state/<alias>.md`.
 
 Guide (UI path, for reference): Identity Resolutions → New → Create New Ruleset → Data Space + Primary DMO = **Individual** → name "MC Subscriber Key" → Configure Match Rules → Custom Rule → DMO = **Party Identification**, Field = **Identification Number**, Method = **Exact** → Party Identification Type = **Person Identifier**, Name = **MC Subscriber Key** → Save.
 

@@ -3,6 +3,13 @@
 > **What this does**: Unifies source profiles (Individual + Contact Points) into a single identity graph. Creates unified DMOs that link all records belonging to the same person/account.
 >
 > **Org-agnostic procedure.** Whether a given org's ruleset is published and how many unified profiles it produced is **org-state** — recorded (and re-verified) in `org-state/<alias>.md`, never asserted here. Use the VERIFY steps to confirm the shape of success (`rulesetStatus == PUBLISHED`, unified count `> 0`).
+>
+> **⚠️ Do this AFTER the data model is populated.** IDR reads rows already in the DMOs — an empty
+> source DMO yields **0 unified profiles**, and publishing against a not-yet-hydrated model can mint
+> parallel unified objects. First read **`guides/data-cloud/data-model.md`** to see which DMOs are
+> fed by which sources, and confirm the relevant source streams have **run** (mapping ≠ data). Keep
+> match rules **as simple as the demo needs** — cross-source matching only pays off when the sources
+> actually share identities.
 
 ---
 

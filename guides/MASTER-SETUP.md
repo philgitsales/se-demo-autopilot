@@ -5,11 +5,15 @@
 > it **orders and links** the detailed product guides rather than duplicating their steps. Each
 > linked guide owns its own commands, gotchas, and VERIFY blocks.
 >
-> **STUB STATUS:** the order below is colleague-confirmed (2026-07-07) but has **not yet been
-> proven by a clean fresh-SDO run in this sequence** — this org was built partly out of order
-> (see the sequencing notes in the MCE+ guide and `org-state/<alias>.md`). Treat the order as
-> authoritative and the per-phase "expected on a Q-Brix org" notes as provisional until a fresh
-> run confirms them. Update this file after that run.
+> **STUB STATUS — partially validated, not yet proven end-to-end.** The order below is
+> colleague-confirmed (2026-07-07) but has **not yet been proven by a single clean fresh-SDO run in
+> this sequence** — the reference org was built partly out of order (see the sequencing notes in the
+> MCE+ guide and `org-state/<alias>.md`). A live verification pass HAS confirmed: Phase 0 (prereqs),
+> the Q-Brix DLO→DMO model for CRM/DC + MCA, and the Phase 3 MCE+ connector-stream deploy all hold.
+> **NOT yet built:** the canonical Individual + Account IR rulesets and the Data Graph (Phase 2's
+> identity half), and Phase 4 activation. Treat the order as authoritative and the per-phase
+> "expected on a Q-Brix org" notes as provisional until a fresh run confirms them. Concrete per-org
+> status/counts live in `org-state/<alias>.md`, never here.
 
 ---
 
@@ -22,11 +26,19 @@
                                               Identity Resolution ruleset + Data Graph
 ```
 
-**The load-bearing rule: MCA before MCE+.** MCA establishes the **canonical** Identity Resolution
-ruleset and Data Graph for the org. MCE+ must *add its match keys and related objects into those
-canonical objects* — not stand up parallel ones. Doing MCE+ first causes **identity-model
-fragmentation** (two unified-individual DMOs, two rulesets, one of them vaporware). See the
-Known Issue in `guides/marketing-cloud/mce-plus-setup.md`.
+**The load-bearing rule: MCA before MCE+ — but scoped to the identity layer.** MCA establishes the
+**canonical** Identity Resolution ruleset and Data Graph for the org. This rule is load-bearing for
+the **IR-ruleset + Data-Graph layer only** — that is where standing up parallel objects fragments
+identity (two rulesets, two unified-individual DMOs, one of them vaporware). Build **one** canonical
+Individual + Account ruleset and **one** Data Graph under MCA, then fold the MCE+ subscriber-key
+match rule and engagement relateds *into* those — never parallel.
+
+> **The DMO/mapping layer is order-independent.** An MCE+ starter-bundle deploy maps its `sfmc_*`
+> DLOs into the **canonical** `ssot__*` DMOs regardless of whether MCA ran first — so the mapping
+> layer stays unified either way (verified on the reference org: every `sfmc_*` mapping targets a
+> canonical `ssot__*__dlm`, not a parallel DMO). The ordering rule therefore does **not** apply to
+> DMO mapping; it applies to the ruleset/graph. See the Known Issue in
+> `guides/marketing-cloud/mce-plus-setup.md`.
 
 ---
 
@@ -52,14 +64,27 @@ segments → Calculated Insights.
 
 | Do | Guide |
 |---|---|
+| **Target DMO design + source→DMO map** (which sources feed which DMOs) — read first | `guides/data-cloud/data-model.md` |
 | Ingest, sync streams, map DMOs, build segments + CIs | `guides/data-cloud/data-cloud.md` |
-| Identity Resolution deep-dive (the **canonical IR** starts here) | `guides/data-cloud/identity-resolution.md` |
+| Identity Resolution deep-dive (defines match rules; **publish in Phase 2, not here**) | `guides/data-cloud/identity-resolution.md` |
 | Calculated Insights deep-dive | `guides/data-cloud/calculated-insights.md` |
 | Deployable stream/DMO metadata | `reference/deployable-metadata.md` (`force-app/`) |
 
-**Gate to Phase 2 (shape of success — re-derive via each guide's VERIFY block):** streams run
-(0 dormant), profile DMOs populated (`count > 0`), an Individual IR ruleset `PUBLISHED` with
-unified profiles `> 0`. Record concrete counts/IDs in `org-state/<alias>.md`.
+**Gate to Phase 2 (shape of success — re-derive via each guide's VERIFY block):**
+- **All CRM pull streams run to SUCCESS (0 dormant)** — no stream at `lastRunStatus=NONE`. (Note the
+  40 MCE+ `sfmc_*` connector streams are invisible to `/ssot/data-streams`; account for them
+  separately — 115 total vs. 75 REST-visible.)
+- **Core profile DMOs populated** (`count > 0` — use `SELECT COUNT(*) c FROM "ssot__…__dlm"`;
+  `COUNT(Id)` fails on DMOs): Individual, Account, ContactPointEmail, ContactPointPhone,
+  ContactPointAddress all `> 0` once the Account/Contact/Lead pull streams have run.
+- **The Individual IR ruleset EXISTS with match rules DEFINED — but is NOT yet published.**
+
+> ⚠️ **Do NOT publish an Individual (or Account) IR ruleset in Phase 1.** Publishing the canonical
+> ruleset (and confirming unified profiles `> 0`) is **Phase 2's** job, run **once** against MCA's
+> canonical ruleset so DC + MCA + MCE+ share one identity model. Publishing a DC-native ruleset here
+> mints a **parallel** ruleset — the fragmentation anti-pattern this whole order exists to prevent.
+
+Record concrete counts/IDs in `org-state/<alias>.md`.
 
 ---
 
@@ -69,12 +94,22 @@ unified profiles `> 0`. Record concrete counts/IDs in `org-state/<alias>.md`.
 |---|---|
 | Full MCA setup (licenses → perm sets → enable MC → data kits → **canonical IR + Data Graph** → consent → flows → agent) | `guides/marketing-cloud/mca-setup.md` |
 
-> **On a Q-Brix'd SDO this phase is largely a verification checklist** (licenses, perm sets, data
-> kits, MC-enabled data space are usually pre-provisioned). On a bare org, execute every step.
+> **On a Q-Brix'd SDO, the *enablement* half of this phase is a verification checklist** — licenses,
+> perm sets, data kits, and the MC-enabled data space are usually pre-provisioned. **But the Q-Brix
+> does NOT build the canonical IR ruleset or the Data Graph** — those are net-new builds in this
+> phase (verified on the reference org: the Individual ruleset exists but is unpublished with no
+> match rules, no Account ruleset exists, and zero Data Graphs exist). On a bare org, execute every step.
 
 **Gate to Phase 3:** MC enabled on a data space; MCA perm sets assigned; the **canonical** Individual
 + Account IR rulesets `PUBLISHED`; the **canonical** Data Graph in `Built`/`ready` status. These are
 the objects MCE+ will extend. Record their IDs in `org-state/<alias>.md`.
+
+> **Verifying "MC enabled" — use the right signal.** The authoritative check is the
+> **Setup → Marketing Cloud → Basic Settings** "Enable Marketing Cloud" status. If you probe for
+> sObject existence instead, use the objects that actually provision (`MarketingForm`,
+> `BroadcastCommunication`, `ContactPointConsent` — these return exists-but-empty). **Do NOT use
+> `MarketingConfiguration` as a sentinel** — it is type-missing on at least one enabled org and would
+> falsely read as "not enabled." A `TYPE-MISSING` on a guessed object name proves nothing.
 
 ---
 
@@ -82,12 +117,19 @@ the objects MCE+ will extend. Record their IDs in `org-state/<alias>.md`.
 
 | Do | Guide |
 |---|---|
-| Connect MC Engagement, ingest MC data, install Marketing Performance, add subscriber-key match + engagement relateds | `guides/marketing-cloud/mce-plus-setup.md` |
+| Connect MC Engagement, **deploy the MCE connector data streams** (Q-Brix does NOT pre-deploy these), fold subscriber-key match + engagement relateds into MCA's canonical ruleset/graph, install Marketing Performance dashboards | `guides/marketing-cloud/mce-plus-setup.md` |
 
 > **Integrate, don't duplicate.** Add the MC-Subscriber-Key match rule to MCA's canonical ruleset
 > (Phase 2), and add MC engagement relateds to MCA's canonical Data Graph — rather than creating
 > a separate MCE+ ruleset/graph. The standalone-object procedure in the MCE+ guide is the fallback
 > for independent builds; prefer integration when MCA is already in place.
+
+> **Mapping vs. identity — what is and isn't order-sensitive.** Deploying the MCE+ connector streams
+> lands their `sfmc_*` DLOs in the **canonical** `ssot__*` DMOs, so the DMO/mapping layer is unified
+> even if MCE+ runs before MCA (observed on the reference org — treat as behavior, not a guaranteed
+> automatic contract). The fragmentation risk is at the **IR-ruleset + Data-Graph layer only** — the
+> sole reason MCA must come first. In the VERIFY block, confirm each `sfmc_*` mapping targets a
+> canonical `ssot__*__dlm`; never accept one that targets a non-`ssot__` DMO.
 
 **Known open issues to expect** (see the MCE+ guide's Known Issues): configuring the connection
 does **not** by itself create/run MC data streams ("Create Data Streams = Completed" is

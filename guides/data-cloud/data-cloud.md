@@ -263,6 +263,13 @@ done
 
 **Expected shape of success:** after running the dormant streams, every stream is off `NONE` (mostly `SUCCESS`, a few briefly `PENDING`) and the profile DMOs go from 0 to populated — Individual, Account, Lead, ContactPointEmail, ContactPointPhone, ContactPointAddress all `> 0`. Note that both Contact and Lead map into `ssot__Individual__dlm`, so Individual ≈ Contact + Lead counts. Contact-point DMOs populate automatically on sync — no separate mapping step needed. Record the actual per-DMO counts in `org-state/<alias>.md`.
 
+> **Empty DMO ≠ missing mapping — check `lastRunStatus` first.** If a profile DMO reads `0` after a
+> sync, the usual cause is that its **source pull stream never ran** (`lastRunStatus=NONE`), not a
+> mapping gap. Classic case: `Account` and `ContactPointAddress` sit at `0` because
+> `Account_Home` / `Contact_Home` / `Lead_Home` are dormant — the mappings exist, the data just
+> hasn't been pulled. Confirm the mapping layer (`sf data360 dmo mapping-list` or the
+> `/ssot/data-model-object-mappings?dmoDeveloperName=…` endpoint) before concluding a DMO lacks a source.
+
 ### Pitfalls:
 - After creating a NEW stream you must run it via this browser flow — it won't auto-sync.
 - SDO "standard" streams look done (`status: ACTIVE`) but are often never synced — always check `lastRunStatus`, and expect ~26 in `NONE` on a fresh Q-Brix'd SDO.
@@ -273,7 +280,13 @@ done
 
 ## Step 4: Configure DMO Mappings (usually pre-configured in SDOs)
 
-**What**: Maps DLO fields to standard Data Model Objects (DMOs). In most SDOs, the standard mappings (Contact → Individual, Account → Account) are already configured.
+**What**: Maps DLO fields to standard Data Model Objects (DMOs). Two sources populate the mapping layer, and **neither is a manual step you normally perform:**
+- **Q-Brix** pre-configures the standard CRM mappings (Contact → Individual, Account → Account, etc.).
+- **An MCE+ connector-bundle deploy** lands its `sfmc_*` DLOs in the **canonical** `ssot__*` DMOs on deploy — no separate mapping configuration is required for MCE+ sources (observed behavior; verify, don't assume).
+
+The mapping layer therefore stays unified whether the org is CRM-only or CRM + MCE+. See
+`guides/data-cloud/data-model.md` for the full source→DMO map. You only create mappings by hand for
+genuinely new/custom sources.
 
 ### Check existing mappings:
 ```bash
@@ -311,6 +324,13 @@ sf data360 query sql -o <org> --sql 'SELECT * FROM "ssot__Individual__dlm" LIMIT
 ## Step 5: Identity Resolution (API — fully programmatic)
 
 **What**: Links records from multiple sources into unified profiles. Creates a unified identity graph that powers accurate segments and activations.
+
+> ⚠️ **If MCA is (or will be) enabled on this org, do NOT publish an IR ruleset here.** MCA
+> establishes the org's **canonical** Identity Resolution ruleset (see `guides/MASTER-SETUP.md`
+> Phase 2). Publishing a DC-native ruleset during Phase 1 mints a **parallel** ruleset and fragments
+> unified identity — the identity-fragmentation anti-pattern. You may *define* match rules here, but leave
+> publishing to the single canonical MCA pass. Confirm MCA status (Setup → Marketing Cloud → Basic
+> Settings) before proceeding; if MCA is in play, coordinate the publish into that one pass.
 
 > **Full deep-dive**: See [identity-resolution.md](identity-resolution.md) for match types, reconciliation options, and troubleshooting.
 
