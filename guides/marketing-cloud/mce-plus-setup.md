@@ -379,6 +379,13 @@ sf data360 data-graph create -o <org> -f data-cloud-setup/artifacts/data-graph-i
 
 Creates the graph and returns `status: "ready"`. Root it on your **unified Individual** DMO (the name depends on your canonical ruleset — e.g. `UnifiedssotIndividual<suffix>__dlm` or `UnifiedIndividual__dlm`) with unified contact-point relateds (Email, Phone). A reference definition file lives at `data-cloud-setup/artifacts/data-graph-individual-360.json`.
 
+> ⚠️ **The CLI `create` can swallow its own JSON output — the graph still builds. VERIFY OUT OF BAND.**
+> In at least one environment `data-graph create ... --json` printed only the ESM/top-level-await
+> warning banner and **no result JSON**, yet the graph was created server-side (a second `create`
+> then failed with `"That data graph name is already taken."`). **Do not re-run create to "retry" a
+> blank result** — you'll hit the name-taken error and think it failed twice. Instead verify via the
+> REST GET below, which reports the true state.
+
 > ⚠️ **Re-root the shipped JSON before deploying to a fresh org.** The reference file is
 > rooted on a specific reference org's unified-Individual DMO (`primaryObjectName:
 > UnifiedssotIndividualInd1__dlm`, which reflects that org's canonical ruleset suffix). Your
@@ -386,11 +393,22 @@ Creates the graph and returns `status: "ready"`. Root it on your **unified Indiv
 > related-object DMO names) to *your* org's unified DMOs, discovered via `GET /ssot/identity-resolutions`,
 > before running the create.
 
-**Verify:**
+**Verify — REST GET is the reliable read (the CLI `get` was unreliable in one env):**
 ```bash
-sf data360 data-graph get -o <org> -n <graphName> --json
-# → status: ready, relationships intact (join ssot__PartyId__c → ssot__Id__c)
-# Confirm the joins resolve with data via query sql (count matched rows on each edge).
+# RELIABLE: REST GET by graph name returns the full definition + status
+sf api request rest "/services/data/v66.0/ssot/data-graphs/<graphName>" -o <org>
+# → look for: "status": "ready", "type": "none", primaryObjectName = your unified Individual DMO,
+#   and sourceObject.relatedObjects containing BOTH contact-point nodes.
+# NOTE: the beta-warning banner contains ANSI codes incl. a "[" — parse JSON from the first "{", not "[".
+
+# ⚠️ CLI `data-graph get` was UNRELIABLE here: `get -n <name> --json` returned exit 13 with an empty
+#   body (and `get --help` shows NO -n/--name flag). Prefer the REST GET above; fall back to CLI only
+#   if REST is unavailable.
+
+# Confirm the joins resolve with DATA before trusting the graph (structure ≠ data) — count matched
+# rows on each edge via a plain SOQL/ssot query join, e.g.:
+#   SELECT COUNT(*) FROM UnifiedssotContactPointEmail<suffix>__dlm e
+#     JOIN UnifiedssotIndividual<suffix>__dlm i ON e.ssot__PartyId__c = i.ssot__Id__c
 ```
 
 **⚠️ CRITICAL payload gotchas (the repo template `skills/data360-orchestrate/assets/definitions/data-graph.template.json` is a BROKEN stub — do not use it as-is):**
@@ -441,6 +459,9 @@ sf data360 data-graph get -o <org> -n <graphName> --json
 | SOAP `The Request Property(s) IsActive do not match ... AccountUser` | Wrong property name | Use `ActiveFlag` |
 | `sf data360 data-graph create` — unsure of flags (`create --help` shows none) | oclif auto-help is stripped for all `create` subcommands | Flags come from shared base: `-o` (req), `-f` (JSON def), `--api-version` (default 66.0). Read `sf data360 man data-graph create` |
 | Data graph `create` succeeds but never builds / stays empty | A node is missing its `type` field | Every node (root + relateds) needs `type` ∈ derived/bridge/standard/custom/calculated. Missing `type` = silent build failure |
+| `data-graph create --json` prints only the warning banner, **no result JSON** — looks like it failed | CLI swallowed stdout (ESM/top-level-await warning env); the graph **was** created server-side | Do NOT re-run create (you'll get `"That data graph name is already taken."` and think it failed twice). Verify via **REST GET** `/ssot/data-graphs/<name>` — if `status: ready`, it worked |
+| REST GET `/ssot/data-graphs` (no name) → `INTERNAL_ERROR "Empty Data Graph Name"` | That endpoint is **name-scoped**, not a list endpoint | Append the graph name: `/ssot/data-graphs/<graphName>`. To list all graphs use `sf org list metadata -m RelationshipGraphDefinition` (may lag right after create) |
+| `data-graph get -n <name> --json` → exit 13 / empty body | CLI `get` unreliable in this env (its `--help` shows no `-n`/`--name` flag) | Use the **REST GET** `/ssot/data-graphs/<graphName>` instead — reliable |
 | `sf data360 data-graph data` → `400 BAD_REQUEST "No request param provided"` | Plugin doesn't send the required query param for that endpoint | Plugin gap. Use `data-graph get -n <name>` for structure + `query sql` joins to verify data resolution |
 | `sf data360 data-graph data-by-id --id ...` → `Nonexistent flag: --id` | Command only exposes `--name`, but endpoint needs two path params (`:dataGraphEntityName/:id`) — no id flag exists | Plugin gap; single-record graph fetch not possible via this command. Use `query sql` joins instead |
 

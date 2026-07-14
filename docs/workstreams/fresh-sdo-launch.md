@@ -3,8 +3,8 @@
 | Field | Value |
 |---|---|
 | Guide (spine) | `guides/MASTER-SETUP.md` (Phase 0→4), entered via `guides/00-prerequisites/new-sdo-onboarding.md` |
-| Current Step | **Individual IR PUBLISHED + cross-platform merge PROVEN (2026-07-14) — Data Graph is the next build (PAUSED for a plan).** CRM streams hydrated (see below). The canonical Individual ruleset `IND1` is **PUBLISHED** with Exact Email + Exact Phone rules, ran to `SUCCESS` → `UnifiedssotIndividualInd1__dlm` = **69,766** unified profiles, with **exactly 6 verified CRM↔MCE cross-platform merges** (a deliberately-seeded overlapping set — see org-state Step C note for the rationale; MCE and CRM populations were otherwise disjoint). **Next action = the ONE canonical Data Graph** over Unified Individual — currently **PAUSED** pending a researched plan (need to confirm what the MCA/MCE+ tail steps require of the graph before building). Deliberately deferred: Account IR ruleset + MC-Subscriber-Key rule (MCE-only, 0 cross-platform payoff). |
-| Status | **▶ IN PROGRESS** (as of 2026-07-14) — Step C (Individual IR) done; Data Graph paused for plan |
+| Current Step | **Canonical Data Graph BUILT (2026-07-14). Next: wire it into Basic Personalization (1 UI click), then finish the remaining MCA + MCE+ setup steps.** Individual IR `IND1` published (69,766 unified, 6 CRM↔MCE merges — see prior step). The ONE canonical graph `Individual_360_Personalization` (`0g7Hp000000fzMhIAI`, `status=ready`) is built over Unified Individual + unified email/phone contact points (built programmatically from the shipped def file; joins pre-verified). **Next actions in order:** (1) select the graph in Setup → Customer Engagement → **Configure Basic Personalization** (UI-only dropdown — automating this is the active investigation); (2) **finish the rest of MCA** (Step 7 Scoring → Step 12 Campaign Agent — none need the graph) and **MCE+** (Step 5b Marketing Performance install); (3) Phase 4 activation. Deferred: engagement relateds on the graph (v2/bridge), Account IR, MC-Subscriber-Key rule. |
+| Status | **▶ IN PROGRESS** (as of 2026-07-14) — Data Graph built; wiring personalization + finishing MCA/MCE+ tails next |
 | Last Updated | 2026-07-14 |
 
 > **▶ THIS IS WHAT WE'RE WORKING ON NEXT.** Stand up a **brand-new SDO** from zero to a working
@@ -466,3 +466,27 @@ gotcha). Live counts + this org's per-source breakdown stay in `org-state/phil_n
 - **Next: the ONE canonical Data Graph** over Unified Individual — **PAUSED** pending a researched plan
   (confirm what the MCA Step 5 / MCE+ Step 7 + Basic Personalization tail steps require of the graph
   before building, so we build it right the first time).
+
+### 2026-07-14 — Data Graph BUILT (canonical, v1 email+phone) after a 5-angle research pass
+- **Research first (workflow, 5 parallel angles + synthesis).** Key finding that shaped the build: the
+  graph **blocks exactly ONE tail step — Basic Personalization** (a UI dropdown that only lists *Built*
+  graphs), in both `mca-setup.md:552-562` and `mce-plus-setup.md:372`. Everything else in the MCA tail
+  (Scoring, Marketing Perf, Einstein, Consent, Flows, Campaign Agent), MCE+ Step 5b, and **Phase 4
+  activation** do **NOT** depend on the graph (activation guide never mentions one). So the graph is the
+  right next build but not a hidden blocker for the rest.
+- **Built programmatically — no UI.** `sf data360 data-graph create -f data-cloud-setup/artifacts/data-graph-individual-360.json`.
+  The shipped def file already roots on `UnifiedssotIndividualInd1__dlm`; this org's canonical ruleset
+  suffix is literally `Ind1`, so the usual per-org re-root was a **no-op** (verified against the live
+  ruleset first). Result: `Individual_360_Personalization` (`0g7Hp000000fzMhIAI`), **`status=ready`**,
+  `type=none` (standard), Daily refresh, root Unified Individual + unified email + unified phone.
+- **De-risked before building:** test-joined the two edges (`ssot__PartyId__c → ssot__Id__c`) — **69,145
+  email + 548 phone** rows resolve to a unified individual, so the graph won't build empty.
+- **Two reusable CLI gotchas hit + documented** (now in `mce-plus-setup.md` Step 7 + troubleshooting):
+  (1) `create --json` **swallowed its output** (only the ESM warning banner printed) yet the graph WAS
+  created — a 2nd create then errored `"name already taken"`; do not retry-on-blank. (2) `data-graph
+  get -n` returned **exit 13/empty**; the **REST GET `/ssot/data-graphs/<name>` is the reliable read**.
+- **Decisions taken (human):** ship **v1 (email+phone)** now, defer engagement relateds to v2 (needs a
+  bridge node through the link DMO). Flagged an MCA-vs-MCE+ **guide conflict** (raw vs. unified contact
+  points) — added a reconciliation note to `mca-setup.md`; the unified shape is the verified one.
+- **Next:** wire the graph into Basic Personalization (the one UI click — investigating automation),
+  then finish the remaining MCA + MCE+ setup steps, then Phase 4 activation.

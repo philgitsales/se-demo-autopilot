@@ -486,6 +486,19 @@ Page:    https://<instance>.my.salesforce.com/lightning/o/DataGraph/home
 
 ### Required Data Graph Shape (from Salesforce Article 005166888):
 
+> **⚠️ Guide conflict — raw vs. UNIFIED contact points (read before following the tree below).** This
+> section (UI path) relates the graph to **raw** `ssot__ContactPointEmail__dlm` / `ssot__ContactPointPhone__dlm`
+> plus **Individual** + **Unified Link Individual** nodes. The MCE+ guide (`mce-plus-setup.md` Step 7)
+> and the shipped, verified definition file (`data-cloud-setup/artifacts/data-graph-individual-360.json`)
+> instead relate to the **UNIFIED** contact points (`Unifiedssot…ContactPoint…<suffix>__dlm`) joined
+> `ssot__PartyId__c → ssot__Id__c`, and **omit** the raw Individual + link nodes. For a graph rooted on
+> the **unified** Individual, the unified-contact-point shape is the higher-confidence one — relating to
+> raw contact points attaches source-level duplicates. **Recommended: build via the programmatic MCE+
+> path** (that JSON built to `status: ready` on a live org, with both edge joins pre-verified to
+> resolve). Treat the raw-DMO tree below as the older UI recipe; if you build the unified shape, confirm
+> it appears in the Basic Personalization dropdown before considering this step done. (Reconcile these
+> two guides once the personalization-dropdown acceptance is proven either way.)
+
 **CRITICAL**: A Data Graph for MCA personalization needs MULTIPLE related objects, not just fields on the primary object. The required structure is:
 
 ```
