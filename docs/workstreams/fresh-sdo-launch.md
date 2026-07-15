@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Guide (spine) | `guides/MASTER-SETUP.md` (Phase 0→4), entered via `guides/00-prerequisites/new-sdo-onboarding.md` |
-| Current Step | **Canonical Data Graph BUILT (2026-07-14). Next: wire it into Basic Personalization (1 UI click), then finish the remaining MCA + MCE+ setup steps.** Individual IR `IND1` published (69,766 unified, 6 CRM↔MCE merges — see prior step). The ONE canonical graph `Individual_360_Personalization` (`0g7Hp000000fzMhIAI`, `status=ready`) is built over Unified Individual + unified email/phone contact points (built programmatically from the shipped def file; joins pre-verified). **Next actions in order:** (1) select the graph in Setup → Customer Engagement → **Configure Basic Personalization** (UI-only dropdown — automating this is the active investigation); (2) **finish the rest of MCA** (Step 7 Scoring → Step 12 Campaign Agent — none need the graph) and **MCE+** (Step 5b Marketing Performance install); (3) Phase 4 activation. Deferred: engagement relateds on the graph (v2/bridge), Account IR, MC-Subscriber-Key rule. |
-| Status | **▶ IN PROGRESS** (as of 2026-07-14) — Data Graph built; wiring personalization + finishing MCA/MCE+ tails next |
-| Last Updated | 2026-07-14 |
+| Current Step | **MCA identity/graph/scoring DONE. Next: MCA Step 9 (Einstein + Campaign Creation Agent), then Phase 4 activation.** Individual IR `IND1` (69,766 unified, 6 CRM↔MCE merges) + Account IR `Acct` (91) published; canonical graph `Individual_360_Personalization` (`0g7Hp000000fzMhIAI`, `ready`) built + **wired into Basic Personalization** (2026-07-14, human UI click); **Step 7 Scoring Model "Unified Engagement Score" published** (2026-07-15). **Scope trimmed 2026-07-15 (human):** Step 8 Marketing Performance **SKIPPED** (billing-gated; its UMI SDM install fails on our custom unified individual — human will revisit later); Steps 10 (Consent) + 11 (Marketing Flows) **REMOVED** (not relevant for a demo org). **Remaining:** (1) Step 9 Einstein features + Campaign Creation Agent (now Step 10 in the guide); (2) **Phase 4 DC→MC activation** (the finish line). Deferred: engagement relateds on the graph (v2/bridge), MC-Subscriber-Key rule. |
+| Status | **▶ IN PROGRESS** (as of 2026-07-15) — MCA identity+graph+scoring done; Step 9 Einstein/Campaign Agent next, then activation |
+| Last Updated | 2026-07-15 |
 
 > **▶ THIS IS WHAT WE'RE WORKING ON NEXT.** Stand up a **brand-new SDO** from zero to a working
 > Data Cloud + Marketing Cloud demo stack, following `guides/MASTER-SETUP.md` **in order**. This run
@@ -490,3 +490,29 @@ gotcha). Live counts + this org's per-source breakdown stay in `org-state/phil_n
   points) — added a reconciliation note to `mca-setup.md`; the unified shape is the verified one.
 - **Next:** wire the graph into Basic Personalization (the one UI click — investigating automation),
   then finish the remaining MCA + MCE+ setup steps, then Phase 4 activation.
+
+### 2026-07-15 — Basic Personalization wired + Step 7 Scoring done + scope trimmed (human)
+- **Basic Personalization WIRED (2026-07-14, human UI click):** the canonical graph is selected in
+  Setup → Reporting and Optimization → Customer Engagement → "Configure Basic Personalization" →
+  Data Graph dropdown (URL `UnifiedMarketingCustomerEngagement/home`, `.my.salesforce-setup.com`).
+  ONE graph serves BOTH MCA and MCE+. Browser automation of this dropdown not yet proven — retry
+  next pass. (Guide + org-state updated, committed `3bdc15a`.)
+- **Account IR built (2026-07-15):** `Acct` (`1irHp000000kDDpIAM`) PUBLISHED, 91 unified profiles —
+  so a Unified Account Profile exists for scoring.
+- **MCA Step 7 Scoring Model DONE (2026-07-15):** "Unified Engagement Score" (People + Account;
+  rulesets `IND1` + `Acct`) created via the `ScoreRuleConfigurationSetup/home` wizard + **Published**.
+  🙋 The wizard's two IR-ruleset dropdowns are shadow-DOM `lightning-combobox` — invisible to the
+  a11y tree, so the agent drove the wizard and the **human picked the rulesets + clicked Create**.
+  Guide Step 7 rewritten with the real URL/flow + HUMAN-REQUIRED flag (committed `901cb25`).
+- **SCOPE TRIMMED (human decisions):**
+  - **Step 8 Marketing Performance — SKIPPED for now.** The Install ran and **failed**: of ~200 UMI
+    orchestration nodes, only `upsert_umi_sdm` + `integrate_umi_unified_individual` failed (the UMI
+    Semantic Data Model + its Unified-Individual integration). Leading hypothesis: UMI doesn't accept
+    our **custom-ruleset** unified individual (`UnifiedssotIndividualInd1__dlm`) — the standard
+    `UnifiedIndividual__dlm` does not exist on this org (verified via `/ssot/metadata`). It's an
+    optional reporting layer that consumes Data 360 credits; **human will investigate + add later.**
+    (The final `FailedStatus → SuccessStatus` flip in the log is just the request closing out after
+    recording node failures — NOT a successful install.)
+  - **Steps 10 (Consent Framework) + 11 (Marketing Flows) — REMOVED from the guide.** Not relevant
+    for a demo org. Step 12 (Campaign Agent) renumbered to Step 10.
+- **Next: MCA Step 9 (Einstein features + Campaign Creation Agent), then Phase 4 DC→MC activation.**

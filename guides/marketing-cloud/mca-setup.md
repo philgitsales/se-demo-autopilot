@@ -710,78 +710,7 @@ automation). Go straight to the slug.
 
 ---
 
-### Step 10: Create Consent Framework (API — programmatic)
-
-> **VERIFY first:** `SELECT COUNT() FROM CommSubscription` and `FROM DataUsePurpose`. Create the
-> records below only for what's missing.
-
-**Why programmatic**: All consent objects are fully createable via sObject API.
-
-### Create Communication Subscriptions:
-```bash
-# Newsletter subscription
-sf api request rest "/services/data/v64.0/sobjects/CommSubscription" -o <org> --method POST --body '{
-  "Name": "Newsletter"
-}'
-
-# Product Updates subscription
-sf api request rest "/services/data/v64.0/sobjects/CommSubscription" -o <org> --method POST --body '{
-  "Name": "Product Updates"
-}'
-
-# Promotions subscription
-sf api request rest "/services/data/v64.0/sobjects/CommSubscription" -o <org> --method POST --body '{
-  "Name": "Promotions and Offers"
-}'
-```
-
-### Create Data Use Purposes:
-```bash
-sf api request rest "/services/data/v64.0/sobjects/DataUsePurpose" -o <org> --method POST --body '{
-  "Name": "Email Marketing",
-  "Description": "Permission to send marketing emails",
-  "CanDataSubjectOptOut": true,
-  "IsActive": true
-}'
-```
-
-### Create Communication Subscription Channels:
-```bash
-# Email channel for Newsletter
-sf api request rest "/services/data/v64.0/sobjects/CommSubscriptionChannel" -o <org> --method POST --body '{
-  "Name": "Newsletter - Email",
-  "CommunicationType": "Email",
-  "CommSubscriptionId": "<SUBSCRIPTION_ID>"
-}'
-```
-
-### Verify:
-```bash
-sf data query -q "SELECT Id, Name FROM CommSubscription" -o <org> --json 2>/dev/null
-sf data query -q "SELECT Id, Name, IsActive FROM DataUsePurpose" -o <org> --json 2>/dev/null
-```
-
----
-
-### Step 11: Create Marketing Flows (API — programmatic)
-
-**Why programmatic**: The `automation-flow-generate` skill has a full 3-step MCP pipeline for generating Flow metadata XML.
-
-**Skill**: `automation-flow-generate`
-
-### What flows to create:
-- **Segment-Triggered Flow**: When contacts enter a segment, send email campaign
-- **Event-Triggered Flow**: Distributed Marketing message sends
-- **Scheduled Flow**: Weekly newsletter send
-
-### Process:
-1. Use `automation-flow-generate` skill's 3-step pipeline (fetchGroundedObjectMetadata → flowElementSelection → flowElementGeneration)
-2. Deploy generated flow XML via `sf project deploy start`
-3. Activate flow
-
----
-
-### Step 12: Create Agentforce Marketing Campaign Agent (API — programmatic)
+### Step 10: Create Agentforce Marketing Campaign Agent (API — programmatic)
 
 **Why programmatic**: The `agentforce-generate` skill supports full Agent Script lifecycle.
 
@@ -911,9 +840,7 @@ exception). Here's exactly how:
 | 7. Scoring Model | PARTIAL (🙋 last screen) | Wizard YES, ruleset picker NO | Agent drives wizard to Screen 2; ruleset comboboxes are shadow-DOM (invisible to a11y tree) → **human picks rulesets + clicks Create/Publish** |
 | 8. Marketing Performance | NO | VERIFY-then-HUMAN | Verify not-already-installed first; the **Install** click is billing-impacting → hand to a human (see Step 8 warning) |
 | 9. Einstein Features | NO | LIKELY YES | Browser automation (MCP) — TBD |
-| 10. Consent Framework | NO | YES | `sf api request rest` sObject API |
-| 11. Marketing Flows | NO | YES | `automation-flow-generate` skill |
-| 12. Campaign Agent | NO | YES | `agentforce-generate` skill |
+| 10. Campaign Agent | NO | YES | `agentforce-generate` skill |
 
 **Key Insight**: With browser automation, the agent can do almost everything. Known exceptions that
 still need a human: Step 1 (license request), the Step 7 Scoring Model **ruleset picker** (shadow-DOM
@@ -1080,9 +1007,7 @@ PHASE 3 — PROGRAMMATIC (SF CLI, after data kits deployed):
   • sf api request rest /ssot/identity-resolutions --method POST (Step 5 - Individual + Account)
   • Verify Unified Individual + Account rulesets PUBLISHED with profiles > 0
   • Create Data Graph via browser automation (Step 6 — API broken)
-  • Create Consent Framework via sObject API (Step 10)
-  • Create Marketing Flows via automation-flow-generate (Step 11)
-  • Create Campaign Agent via agentforce-generate (Step 12)
+  • Create Campaign Agent via agentforce-generate (Step 10)
 
 TOTAL HUMAN INTERACTION NEEDED: Step 1 only (Slack form submission)
 TOTAL AGENT TIME: ~5 min active + 30 min waiting for Data Kits
