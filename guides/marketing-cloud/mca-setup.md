@@ -617,19 +617,45 @@ sf data360 data-graph metadata -o <org> 2>/dev/null
 
 ---
 
-### Step 7: Publish Scoring Rules (UI — manual)
+### Step 7: Create + Publish the Scoring Model (UI — 🙋 HUMAN-REQUIRED)
 
-**Why manual**: No known API for publishing scoring rules. Quick UI toggle.
+**Why manual**: No known API for creating/publishing a scoring model. The wizard's ruleset
+picker is the blocker — see the automation note below.
+
+> 🙋 **HUMAN-REQUIRED STEP (2026-07-15).** The wizard runs fine via browser automation *up to the
+> last screen*, but the two Identity-Resolution ruleset dropdowns render as `lightning-combobox`
+> inside shadow DOM and **do not surface in the accessibility tree** — there is no clickable handle
+> to open/type into them. An agent should drive the wizard as far as it can, then **hand the last
+> screen to the human** to pick the rulesets and click Create. It's a ~15-second click. Retry
+> automation next release in case the combobox becomes reachable; until then, treat this as manual.
+
+✅ **VERIFIED PATH (2026-07-15):**
+
+**URL:** `https://<instance>.my.salesforce-setup.com/lightning/setup/ScoreRuleConfigurationSetup/home`
+(the `.my.salesforce-setup.com` **setup** domain — `<instance>` is this org's host, in
+`org-state/<alias>.md`). This is a direct slug — **do NOT** try to reach it via the Customer
+Engagement page's "Go to Scoring Setup" button; that button does not navigate reliably (fails under
+automation). Go straight to the slug.
 
 ### What to do:
-1. Setup → Marketing Cloud → Reporting and Optimization → Customer Engagement
-2. Click "Scoring Setup"
-3. Select both:
-   - Unified Individual Profile
-   - Unified Account Profile
-4. Click "Publish"
+1. Navigate to the `ScoreRuleConfigurationSetup/home` URL above → the **Scoring Models** list page.
+2. Click **New** → the "Add a Scoring Model" wizard opens.
+3. **Screen 1** — enter a **Model Name** (+ optional Description), then under "Choose which objects
+   to score on" click **both** cards: **People** and **Account** (both turn green/checked). Click **Next**.
+4. **Screen 2 — Identity Resolution Ruleset** (🙋 human does this part):
+   - **Identity Resolution for Unified Individual** → select the canonical **Individual** IR ruleset.
+   - **Identity Resolution for Unified Account** → select the canonical **Account** IR ruleset.
+   - ⚠️ The wizard warns: *"Selected identity resolution rulesets in this Scoring Model can't be
+     changed after they're created."* Confirm both are the canonical rulesets before proceeding — no undo.
+   - Click **Create**.
+5. **Publish**: after Create, open the new Scoring Model and click **Publish** (creation alone does
+   not publish it — the model must be published to be active).
 
-### Prerequisite: Unified profiles must exist (Step 5 done)
+### Prerequisites (both must exist before the wizard will let you pick rulesets):
+- **Unified Individual** IR ruleset PUBLISHED (Step 5 — the canonical Individual IDR)
+- **Unified Account** IR ruleset PUBLISHED (build it if missing — same
+  `POST /ssot/identity-resolutions` recipe with `configurationType: account`; see
+  `data-cloud/identity-resolution.md`). Both ruleset IDs for *this* org live in `org-state/<alias>.md`.
 
 ---
 
@@ -882,14 +908,17 @@ exception). Here's exactly how:
 | 4. Deploy Data Kits | NO | YES | Browser automation (MCP) |
 | 5. Identity Resolution | NO | YES | `sf api request rest` + browser for Basic Settings |
 | 6. Data Graph | NO | YES (browser) | ❌ API broken — browser automation required |
-| 7. Scoring Rules | NO | LIKELY YES | Browser automation (MCP) — TBD |
+| 7. Scoring Model | PARTIAL (🙋 last screen) | Wizard YES, ruleset picker NO | Agent drives wizard to Screen 2; ruleset comboboxes are shadow-DOM (invisible to a11y tree) → **human picks rulesets + clicks Create/Publish** |
 | 8. Marketing Performance | NO | VERIFY-then-HUMAN | Verify not-already-installed first; the **Install** click is billing-impacting → hand to a human (see Step 8 warning) |
 | 9. Einstein Features | NO | LIKELY YES | Browser automation (MCP) — TBD |
 | 10. Consent Framework | NO | YES | `sf api request rest` sObject API |
 | 11. Marketing Flows | NO | YES | `automation-flow-generate` skill |
 | 12. Campaign Agent | NO | YES | `agentforce-generate` skill |
 
-**Key Insight**: With browser automation, the agent can do EVERYTHING except Step 1 (license request). The "manual UI steps" are NOT manual when the agent has browser control.
+**Key Insight**: With browser automation, the agent can do almost everything. Known exceptions that
+still need a human: Step 1 (license request), the Step 7 Scoring Model **ruleset picker** (shadow-DOM
+comboboxes the a11y tree can't reach), and the Step 8 Marketing Performance **Install** click
+(billing-impacting). The rest of the "manual UI steps" are NOT manual when the agent has browser control.
 
 ---
 
@@ -997,12 +1026,12 @@ If you navigate directly to a Setup URL slug and get "Page not found":
 
 ## What Cannot Be Automated (and why)
 
-**With browser automation (MCP browser tools), the agent can drive nearly every step.** Two need a human: the license request (Step 1, a Slack workflow form that rejects bot submissions) and the billing-impacting **Install** click for Marketing Performance (Step 8 — the agent verifies state and drafts, but a human confirms the click).
+**With browser automation (MCP browser tools), the agent can drive nearly every step.** Three need a human: the license request (Step 1, a Slack workflow form that rejects bot submissions), the **ruleset picker** on the Step 7 Scoring Model wizard (shadow-DOM comboboxes the a11y tree can't reach — agent drives the wizard up to that screen, human picks the rulesets + clicks Create/Publish), and the billing-impacting **Install** click for Marketing Performance (Step 8 — the agent verifies state and drafts, but a human confirms the click).
 
 | Step | Why it was thought to need manual UI | Agent workaround |
 |------|--------------------------------------|-----------------|
 | Install Data Kits (Step 4) | No public API | ✅ Agent clicks "Update" via browser automation |
-| Publish Scoring Rules (Step 7) | No API for scoring rule publish | ✅ Agent can click via browser automation (TBD) |
+| Create + Publish Scoring Model (Step 7) | No API; wizard's ruleset dropdowns are shadow-DOM | ⚠️ **Partly human** — agent drives the wizard (name, People+Account, Next); the two IR-ruleset comboboxes don't surface in the a11y tree, so a human picks the rulesets, clicks Create, then Publish |
 | Install Marketing Performance (Step 8) | Package install button | ⚠️ **Human-gated** — the Install click is billing-impacting; agent VERIFIES it isn't already installed, then hands the click to a human (matches MCE+ guide Step 5). Do NOT re-click on an already-installed org. |
 | Einstein Feature Manager toggles (Step 9) | Setup toggles | ✅ Agent can click via browser automation (TBD) |
 | Link Data Graph in Basic Settings (Step 6 final) | Dropdown selection | ✅ Agent can select via browser automation (TBD) |
@@ -1011,6 +1040,7 @@ If you navigate directly to a Setup URL slug and get "Page not found":
 | Step | Why | True workaround |
 |------|-----|-----------------|
 | License Request (Step 1) | Slack interactive form rejects bot submissions | Human must submit; agent drafts the text |
+| Scoring Model ruleset picker (Step 7) | The two IR-ruleset dropdowns are `lightning-combobox` in shadow DOM — invisible to the a11y tree, no clickable handle | Agent drives the wizard to Screen 2; human selects the Individual + Account rulesets, clicks Create, then Publish. Retry automation next release. |
 
 ---
 
