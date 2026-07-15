@@ -426,6 +426,57 @@ sf api request rest "/services/data/v66.0/ssot/data-graphs/<graphName>" -o <org>
 
 **Retrieval commands have a plugin gap (documented, hard-stopped):** `data-graph data` returns `400 "No request param provided"` and `data-graph data-by-id` only exposes `--name` while its endpoint needs two path params (`:dataGraphEntityName/:id`) — no way to pass the id. Use `get` + `metadata` for structure, and `query sql` joins to verify data resolution, until the plugin fixes these.
 
+### Wire the built graph into Basic Personalization (final step — do AFTER `status: ready`)
+
+Building the graph does **not** connect it to anything. To make MCA/MCE+ personalize sends off it,
+select it on the Customer Engagement page — **the same page and dropdown documented in
+`mca-setup.md` ("Then wire the graph into Basic Personalization")**:
+
+> 🔑 **ONE graph, wired ONCE, serves BOTH MCA and MCE+.** MCE+ does **not** get its own separate
+> personalization graph or its own wiring point. The single graph selected on the Customer Engagement
+> page below applies to both products. If MCA already wired the canonical graph there, MCE+ needs
+> **no** additional graph step — just confirm the selection. (Never build a parallel MCE+ graph.)
+
+- **URL**: `https://<instance>.my.salesforce-setup.com/lightning/setup/UnifiedMarketingCustomerEngagement/home`
+  (Setup → Reporting and Optimization → Customer Engagement — note the `.my.salesforce-setup.com` domain)
+- In the **"Configure Basic Personalization"** section, open the **"Data Graph"** dropdown and select
+  the graph you built (name recorded in `org-state/<alias>.md`), then Save.
+- Verified as a **manual UI click** on 2026-07-14; browser automation of this dropdown is not yet
+  proven (see `mca-setup.md` for the automation-status note).
+
+### ⏭️ Extending the graph to richer personalization attributes (future work)
+
+The v1 canonical graph is intentionally thin — **Unified Individual (First/Last Name) + unified
+Contact Point Email + unified Contact Point Phone**. That's enough to *address* a message and prove
+identity resolution, but it's a weak basis for *content* personalization (there's little to
+personalize **on** beyond a name). When the org has more data, extend the graph by adding related
+objects/attributes. **How to extend:**
+
+1. **Author the new node in the definition file** (`data-cloud-setup/artifacts/data-graph-individual-360.json`)
+   — add a related object under `sourceObject.relatedObjects` with its `type`, `path`
+   (`fieldName` → `parentFieldName` join), `jsonPath`, and the projected fields you want. Respect the
+   platform ceilings (≤25 objects, ≤6 levels, ≤50 fields/DMO, ≤200 total fields, ≤2 active graphs/org).
+2. **Re-deploy.** A Data Graph definition is effectively immutable in place — you generally **create a
+   new version / new graph** (the shipped one won't hot-edit). Rebuild to `status: ready`, then
+   re-select it in the Customer Engagement dropdown above.
+3. **Mind the join model.** Anything hanging off the **source** Individual (e.g. engagement:
+   `ssot__EmailEngagement__dlm` / `ssot__MessageEngagement__dlm`, whose `ssot__IndividualId__c` joins
+   the source Individual, not the unified root) must **bridge-hop through the unified-link DMO**
+   (`UnifiedLinkssotIndividual<suffix>__dlm`: `SourceRecordId__c` → `UnifiedRecordId__c` → unified
+   `ssot__Id__c`). This is the deferred "engagement v2" work noted above.
+
+**Concrete candidates when the data exists:**
+| Personalize on… | Add to graph | Join path |
+|---|---|---|
+| **Account** ("your account manager is…", tier, industry) | Unified Account + the Individual↔Account relationship (`ssot__AccountContactRelationship__dlm` or the unified equivalent) | via the party/relationship DMO to the unified Account root |
+| **Engagement** (last open/click, most-engaged channel) | `ssot__EmailEngagement__dlm` / `ssot__MessageEngagement__dlm` | bridge-hop through unified-link (item 3 above) |
+| **Product / purchase** (last order, favorite category) | order/product DMOs (once a commerce or sales stream lands) | via unified Individual → order line |
+| **Loyalty / case history** (points, open cases) | loyalty or case DMOs | via unified Individual |
+
+> Keep this list honest to what's actually ingested — don't add a node with no data (a related node
+> with 0 rows silently contributes nothing and inflates the field count). Verify each new edge
+> resolves with a SOQL/ssot join **before** trusting it for personalization (structure ≠ data).
+
 ---
 
 ## Programmatic vs. UI — Summary

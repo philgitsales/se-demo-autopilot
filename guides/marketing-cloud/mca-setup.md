@@ -495,9 +495,12 @@ Page:    https://<instance>.my.salesforce.com/lightning/o/DataGraph/home
 > the **unified** Individual, the unified-contact-point shape is the higher-confidence one — relating to
 > raw contact points attaches source-level duplicates. **Recommended: build via the programmatic MCE+
 > path** (that JSON built to `status: ready` on a live org, with both edge joins pre-verified to
-> resolve). Treat the raw-DMO tree below as the older UI recipe; if you build the unified shape, confirm
-> it appears in the Basic Personalization dropdown before considering this step done. (Reconcile these
-> two guides once the personalization-dropdown acceptance is proven either way.)
+> resolve). Treat the raw-DMO tree below as the older UI recipe.
+>
+> ✅ **Acceptance PROVEN (2026-07-14):** the unified-shape graph built via the programmatic path
+> **does appear in the Basic Personalization "Data Graph" dropdown** (Setup → Reporting and
+> Optimization → Customer Engagement) and was successfully selected. The unified-contact-point shape
+> is the confirmed-good one; the raw-DMO tree below is retained only as the legacy UI reference.
 
 **CRITICAL**: A Data Graph for MCA personalization needs MULTIPLE related objects, not just fields on the primary object. The required structure is:
 
@@ -562,15 +565,36 @@ Click each object in the left tree to load its fields in the right panel, then s
 - **KNOWN ISSUE**: The "Add" button click does NOT produce a visible popup in the accessibility tree. This blocks browser automation. The interaction works visually but the custom Lightning Web Component doesn't expose the resulting UI to assistive technology properly.
 - **Workaround that works for others** (per Slack #d360-data-graphs): Navigate through the relationship path by clicking "+" icons that appear on each object in the tree to traverse to its child relationships
 
-### Then enable in Basic Settings (Step 7 — do AFTER graph shows "Built" status):
+### Then wire the graph into Basic Personalization (do AFTER graph shows "ready"/"Built" status):
 
-**URL**: `https://<instance>.my.salesforce.com/lightning/setup/MCNextSetup/home`
-(Setup → Marketing Cloud → Basic Settings, then scroll to "Reporting and Optimization" section)
+> ✅ **VERIFIED PATH (2026-07-14).** The exact page is **Setup → Reporting and Optimization →
+> Customer Engagement**, whose setup node is **`UnifiedMarketingCustomerEngagement`** (note this is
+> served from the **`.my.salesforce-setup.com`** setup domain, not `.my.salesforce.com`):
+>
+> **URL**: `https://<instance>.my.salesforce-setup.com/lightning/setup/UnifiedMarketingCustomerEngagement/home`
+>
+> ⚠️ The older guide value `MCNextSetup/home` (Setup → Marketing Cloud → Basic Settings) was
+> **wrong** — do not use it. Do **not** confuse this with the standalone *Salesforce Personalization*
+> product's "Data Graph Defaults" tab (`SalesforcePersonalizationSetupHome`) — that is a different
+> surface and is **not** how MCA Basic Personalization is wired.
+>
+> 🔑 **ONE graph serves BOTH MCA and MCE+.** There is a single Basic Personalization graph selection
+> on this Customer Engagement page, and it applies to **both** Marketing Cloud Advanced and
+> Engagement+. Do **not** build or wire a second personalization graph for MCE+ — the canonical
+> Individual graph selected here extends to both products. (This is why the modeling rule is "one
+> canonical IR + one Data Graph, never parallel objects.")
 
-1. Find "Reporting and Optimization" → "Customer Engagement" section
-2. Check **"Configure Basic Personalization"** checkbox
-3. Select **"MCA Personalization"** from the Data Graph dropdown
-4. Click **Save**
+1. Go to the URL above (Setup → Reporting and Optimization → Customer Engagement)
+2. Find the **"Configure Basic Personalization"** section
+3. Under **"Data Graph"**, open the dropdown and select the graph you built (the canonical
+   Individual graph — its name is recorded in `org-state/<alias>.md`)
+4. Save
+
+> **Automation status:** on the 2026-07-14 pass this selection was completed by a **human UI click**
+> (the human confirmed the dropdown lists the built graph and selecting it wires personalization).
+> **Browser automation of this dropdown is NOT yet proven** — on the next setup pass, attempt to
+> drive this dropdown via the `browser` MCP and, if it works, record the click-by-click here;
+> otherwise this stays a documented manual step. (Hard-Stop rule applies: 2 failures → hand to human.)
 
 > The Data Graph MUST be in "Built" status (not just Draft) for it to appear in the dropdown.
 
