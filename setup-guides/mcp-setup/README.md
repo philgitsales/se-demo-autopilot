@@ -55,8 +55,11 @@ Before starting, ensure:
 
 **Install Guide**: [GitHub — salesforcecli/mcp](https://github.com/salesforcecli/mcp)
 **Official Docs**: [Level Up Your Developer Tools with Salesforce DX MCP](https://developer.salesforce.com/blogs/2025/06/level-up-your-developer-tools-with-salesforce-dx-mcp)
-**Status**: ✅ Connected (July 2026)
-**Org**: `qbrix_sdo` (`00DKa00000feW6HMAU`)
+**Status**: GA and in use — reconnect per-org (see below)
+
+> Throughout this section, `<alias>` is your SF CLI org alias (whatever you authenticated with
+> `sf org login web`). Substitute it everywhere you see `<alias>`. This project's current alias and
+> org ID live in `org-state/<alias>.md` and `config/.env`, **not** here.
 
 ### What it is
 
@@ -73,7 +76,7 @@ The final working `.mcp.json` in the project root:
   "mcpServers": {
     "salesforce-dx": {
       "command": "/opt/homebrew/bin/npx",
-      "args": ["-y", "@salesforce/mcp", "--orgs", "qbrix_sdo", "--dynamic-tools"]
+      "args": ["-y", "@salesforce/mcp", "--orgs", "<alias>", "--dynamic-tools"]
     }
   }
 }
@@ -89,7 +92,7 @@ The final working `.mcp.json` in the project root:
 
 1. **Salesforce CLI** installed and authenticated:
    ```bash
-   sf org list  # Verify qbrix_sdo shows "Connected"
+   sf org list  # Verify your org alias shows "Connected"
    ```
 
 2. **Node.js** installed (we didn't have it — only had Bun):
@@ -107,13 +110,13 @@ The final working `.mcp.json` in the project root:
   "mcpServers": {
     "salesforce-dx": {
       "command": "/opt/homebrew/bin/npx",
-      "args": ["-y", "@salesforce/mcp", "--orgs", "qbrix_sdo", "--dynamic-tools"]
+      "args": ["-y", "@salesforce/mcp", "--orgs", "<alias>", "--dynamic-tools"]
     }
   }
 }
 ```
 
-> **For other orgs**: Replace `qbrix_sdo` with your SF CLI org alias.
+> **`<alias>`**: your SF CLI org alias — the one you authenticated with `sf org login web --alias <alias>`.
 
 #### Step 2: Approve the MCP in Claude Code
 
@@ -199,7 +202,7 @@ Project MCPs (/path/to/se-demo-autopilot/.mcp.json)
 | "No default org" | `--orgs` value doesn't match any authenticated org | Run `sf org list` and use the correct alias |
 | MCP doesn't appear in `/mcp` at all | `.mcp.json` not in project root or JSON syntax error | Check file location and validate JSON |
 | "npx: command not found" (in terminal) | Node.js not installed | `brew install node` |
-| Tools timeout | Org session expired | Run `sf org login web --alias qbrix_sdo` again |
+| Tools timeout | Org session expired | Run `sf org login web --alias <alias>` again |
 | Works in CLI but not in claude.ai | Local MCPs can't spawn in hosted environments | Expected — use `mcp-adaptor` in hosted sessions |
 | Deprecation warnings on startup | Old dependencies in `@salesforce/mcp` | Harmless — ignore. MCP still works |
 
@@ -209,7 +212,7 @@ The Salesforce DX MCP reuses your SF CLI org session. These tokens expire period
 
 **When it expires:** Tools will start timing out or returning auth errors.
 
-**How to renew:** Run `sf org login web --alias qbrix_sdo` in your terminal. No setup changes needed — just re-authenticate in the browser. The MCP picks up the new session automatically on the next tool call.
+**How to renew:** Run `sf org login web --alias <alias>` in your terminal. No setup changes needed — just re-authenticate in the browser. The MCP picks up the new session automatically on the next tool call.
 
 ### What Didn't Work (Dead Ends)
 
@@ -227,12 +230,16 @@ The Salesforce DX MCP reuses your SF CLI org session. These tokens expire period
 **Overview**: [MCP Server for Marketing Cloud Engagement](https://developer.salesforce.com/docs/marketing/mce-mcp/guide/mce-mcp.html)
 **Tool Reference**: [MCE MCP Tool Reference](https://developer.salesforce.com/docs/marketing/mce-mcp/references)
 **GA Announcement**: [The MCP Server for MCE is Now GA](https://developer.salesforce.com/blogs/2026/06/the-mcp-server-for-marketing-cloud-engagement-is-now-ga)
-**Status**: ✅ Connected (July 2026)
-**Business Unit**: MedVet (MID `523019897`)
+**Status**: GA and in use — reconnect per-BU (see below)
+**Business Unit**: your MCE BU (this project uses the shared MedVet BU; its MID lives in `config/.env` / `org-state/<alias>.md`, not here)
 
 ### What it is
 
 A **Salesforce-hosted** MCP server (no local install). It exposes MCE capabilities as tools that Claude Code calls over HTTPS. Does NOT require Agentforce — it's standalone and works with any MCP-compatible client.
+
+> Throughout this section, `<tenant>` is your MC subdomain, `<clientId>` your Installed Package's
+> Client Id, and `<MID>` the numeric Business Unit ID. All three are per-BU — capture yours (recipes
+> below) and never inherit these from another org.
 
 ### What it exposes (90+ tools)
 
@@ -249,24 +256,24 @@ A **Salesforce-hosted** MCP server (no local install). It exposes MCE capabiliti
 
 ### Our Working Config
 
-Stored in `~/.claude.json` under the project key:
+Stored in `~/.claude.json` under the project key (substitute your `<tenant>` and `<clientId>`):
 
 ```json
 {
   "mce-mcp": {
     "type": "http",
-    "url": "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/mcmn8m8yvnsgn6fnl3jft2xmc6s4/c/6c4pbqvi8tpc3xt3niv4ybzi/api/mcp"
+    "url": "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/<tenant>/c/<clientId>/api/mcp"
   }
 }
 ```
 
-### Key Values (Our Org)
+### Key values — discover yours
 
 | Value | What it is | Where to find it |
 |-------|-----------|-----------------|
-| `mcmn8m8yvnsgn6fnl3jft2xmc6s4` | Tenant ID (MC subdomain) | Installed Package → API Integration → "Authentication Base URI" — it's the subdomain portion |
-| `6c4pbqvi8tpc3xt3niv4ybzi` | Client ID | Installed Package → API Integration → "Client Id" |
-| `523019897` | MID (numeric Business Unit ID) | MC Setup → Company Settings → Company Information, or via API: `GET /platform/v1/tokenContext` → `enterprise.id` |
+| `<tenant>` | Tenant ID (MC subdomain) | Installed Package → API Integration → "Authentication Base URI" — it's the subdomain portion (`https://<tenant>.auth.marketingcloudapis.com/`) |
+| `<clientId>` | Client ID | Installed Package → API Integration → "Client Id" |
+| `<MID>` | MID (numeric Business Unit ID) | MC Setup → Company Settings → Company Information, or via API: `GET /platform/v1/tokenContext` → `enterprise.id` |
 
 ### Step-by-Step Install (What We Actually Did)
 
@@ -290,38 +297,29 @@ Stored in `~/.claude.json` under the project key:
      - AUTOMATION: Automations (Read, Write, Execute), Journeys (Read, Write, Execute, Activate/Stop/Pause/Resume/Send/Schedule, Delete)
      - Plus all additional sections below the fold (Audiences, Contacts, Data Extensions, Lists, Market Audience, etc.)
    - Click **Save**
-10. You're now on the package detail page. Note these values:
-    - **Client Id** — shown under API Integration (e.g., `6c4pbqvi8tpc3xt3niv4ybzi`)
-    - **Authentication Base URI** — e.g., `https://mcmn8m8yvnsgn6fnl3jft2xmc6s4.auth.marketingcloudapis.com/`
-    - The **Tenant ID** for the MCP URL is the **subdomain** from that Authentication Base URI — i.e., `mcmn8m8yvnsgn6fnl3jft2xmc6s4`
+10. You're now on the package detail page. Note these values (they are unique to your BU):
+    - **Client Id** — shown under API Integration (your `<clientId>`)
+    - **Authentication Base URI** — `https://<tenant>.auth.marketingcloudapis.com/`
+    - The **Tenant ID** for the MCP URL is the **subdomain** from that Authentication Base URI — i.e., your `<tenant>`
 
-    > ⚠️ **CRITICAL**: The Tenant ID is the MC **subdomain** (e.g., `mcmn8m8yvnsgn6fnl3jft2xmc6s4`), **NOT** the numeric MID (`523019897`). Using the numeric MID will cause `ERR_NAME_NOT_RESOLVED` because it tries to resolve `{MID}.auth.marketingcloudapis.com` which doesn't exist as a DNS entry.
+    > ⚠️ **CRITICAL**: The Tenant ID is the MC **subdomain** (`<tenant>`), **NOT** the numeric MID (`<MID>`). Using the numeric MID will cause `ERR_NAME_NOT_RESOLVED` because it tries to resolve `<MID>.auth.marketingcloudapis.com` which doesn't exist as a DNS entry.
 
 11. Click **Edit** on the API Integration component
-12. Update the **Redirect URI** to the correct value:
+12. Update the **Redirect URI** to the correct value (substitute your `<tenant>` and `<clientId>`):
     ```
-    https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/{TENANT_SUBDOMAIN}/c/{CLIENT_ID}/api/mcp/oauth/callback
-    ```
-    For our org:
-    ```
-    https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/mcmn8m8yvnsgn6fnl3jft2xmc6s4/c/6c4pbqvi8tpc3xt3niv4ybzi/api/mcp/oauth/callback
+    https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/<tenant>/c/<clientId>/api/mcp/oauth/callback
     ```
 13. Click **Save**
 
 #### Step 2: Add to Claude Code (CLI)
 
 ```bash
-claude mcp add mce-mcp --transport http "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/{TENANT_SUBDOMAIN}/c/{CLIENT_ID}/api/mcp"
-```
-
-For our org:
-```bash
-claude mcp add mce-mcp --transport http "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/mcmn8m8yvnsgn6fnl3jft2xmc6s4/c/6c4pbqvi8tpc3xt3niv4ybzi/api/mcp"
+claude mcp add mce-mcp --transport http "https://mai-mce-mcp-cdp1.sfdc-yfeipo.svc.sfdcfc.net/t/<tenant>/c/<clientId>/api/mcp"
 ```
 
 > **EU orgs**: Use `sfdc-yzvdd4` instead of `sfdc-yfeipo`:
 > ```
-> https://mai-mce-mcp-cdp1.sfdc-yzvdd4.svc.sfdcfc.net/t/{TENANT_SUBDOMAIN}/c/{CLIENT_ID}/api/mcp
+> https://mai-mce-mcp-cdp1.sfdc-yzvdd4.svc.sfdcfc.net/t/<tenant>/c/<clientId>/api/mcp
 > ```
 
 This adds the config to `~/.claude.json` under the project key.
@@ -381,7 +379,7 @@ The "Tenant ID" the MCP expects is your MC API **subdomain** — NOT the numeric
 
 | Attempt | Why it failed |
 |---------|---------------|
-| Using numeric MID (`523019897`) as Tenant ID | DNS doesn't resolve — the MCP OAuth flow constructs `{tenantId}.auth.marketingcloudapis.com` so it MUST be the subdomain |
+| Using the numeric MID (`<MID>`) as Tenant ID | DNS doesn't resolve — the MCP OAuth flow constructs `<tenant>.auth.marketingcloudapis.com` so it MUST be the subdomain |
 | Not restarting Claude Code after URL fix | MCP connections are cached per session — config changes require restart |
 | Looking for MID on Installed Package page | MID isn't shown there — it's on Company Information or via API only |
 | Looking for MID on Business Units page | That page shows SF Org ID (starts with `00D`), not the MC MID |
@@ -394,7 +392,7 @@ The MCE MCP uses OAuth with a **refresh token** (configured to 60 days). Day-to-
 
 **How to renew:** `/mcp` → select `mce-mcp` → Authenticate → click Allow in the browser. That's it — no setup UI changes, no Installed Package edits, no `claude mcp add` needed. Everything else persists.
 
-**Next renewal due:** ~September 2026 (60 days from July 4, 2026)
+**Next renewal due:** ~60 days after your last authentication (track the concrete date in `org-state/<alias>.md`, not here).
 
 ### Known Limitations
 

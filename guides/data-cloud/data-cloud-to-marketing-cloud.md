@@ -412,7 +412,7 @@ sf api request rest "/services/data/v64.0/ssot/segments/<SEGMENT_DEVELOPER_NAME>
 
 **Key fields to look for:**
 - `segmentStatus` — must be `ACTIVE` to publish
-- `lastSegmentMemberCount` — if 0, data streams haven't synced yet (run them from UI first)
+- `lastSegmentMemberCount` — if 0, data streams haven't synced yet (hydrate them via `data-cloud.md` Step 3 Method A — programmatic schedule, no UI)
 - `segmentOnApiName` — tells you which DMO to use in the activation payload:
   - `ssot__Individual__dlm` → people segments
   - `ssot__Account__dlm` → account segments
@@ -429,12 +429,19 @@ sf api request rest "/services/data/v64.0/ssot/activations" -o <org> 2>/dev/null
 | Step | Why it needs UI |
 |------|-----------------|
 | MC Connection OAuth (Step 1) | Browser-based OAuth2 redirect flow between SF and MC. Creates internal trust chain that API cannot replicate. |
-| SalesforceDotCom data stream sync | Platform limitation: `"Connector type SalesforceDotCom is not allowed to run in non-interactive mode"` |
 | Adding Email to activation contactPointsConfig | API silently strips contactPointsConfig — only UI-created activations include EmailAddress field in the DE |
+
+> **Not on this list: SalesforceDotCom data-stream sync.** The on-demand *run* is blocked, but streams
+> hydrate **headlessly** via the `RefreshFrequency` schedule (Method A in `data-cloud.md` Step 3) — no
+> UI needed to get segment members. Only the two rows above genuinely require the UI.
 
 ---
 
 ## End-to-End Behavior (what to expect)
+
+> **Provenance:** the chain below was proven on an earlier reference org. It is the **one phase of
+> `MASTER-SETUP.md` not yet re-proven on a clean fresh-SDO run in sequence** — treat these as the
+> expected behavior to verify, and record the actual result for your org in `org-state/<alias>.md`.
 
 ### What works:
 1. **Create Segment → Create Activation → Publish → DE lands in MC** — the full chain succeeds

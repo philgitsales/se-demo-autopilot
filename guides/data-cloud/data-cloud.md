@@ -621,7 +621,7 @@ the VERIFY blocks instead.
 
 | Error | Cause | Fix |
 |-------|-------|-----|
-| `"Connector type SalesforceDotCom is not allowed to run in non-interactive mode"` | Trying to sync SFDC streams programmatically | Must use UI (Step 3) |
+| `"Connector type SalesforceDotCom is not allowed to run in non-interactive mode"` | Hit the on-demand **run** action (`POST .../actions/run`) on an SFDC stream — that trigger is hard-blocked | **Not a dead end.** The block guards only the manual-run trigger, not schedule config. Use **Step 3 Method A** — set `RefreshFrequency` off `NONE` and let the platform scheduler sync it (no UI). Method B (browser) is the fallback. |
 | `"Object not found"` in segment SQL | Using a custom DMO or wrong table name | Use only standard DMOs (`ssot__Account__dlm`, `ssot__Individual__dlm`) |
 | `Ruleset ID '${suffix}' is already in use` | CLI `sf data360 identity-resolution create` bug | Use REST API directly (POST `/ssot/identity-resolutions`) |
 | `Unrecognized field "configurationType"` | Including `configurationType` in PATCH/PUT to IDR | Only use in POST (create). Omit from PATCH (update) |
@@ -629,10 +629,10 @@ the VERIFY blocks instead.
 | `Schedule start date is required` | CI with `publishScheduleInterval` > "0" | Use `"0"` for on-demand, then run manually |
 | `Calculated Insight api name must end in __cio` | Using base name in CLI run command | Append `__cio`: `--name My_Name__cio` |
 | `METHOD_NOT_ALLOWED` on IDR PUT | Tried PUT instead of PATCH | Use PATCH for IDR updates |
-| Segment has 0 members | DMO has no data | Complete Step 3 (UI sync) |
+| Segment has 0 members | DMO has no data | Complete Step 3 stream sync (Method A — programmatic schedule) so the DMO hydrates |
 | `"Couldn't find CDP tenant ID"` | Query-plane not ready or Data Cloud not provisioned | Run org diagnostic, wait, or check provisioning |
 | DC licensed but not enabled on a fresh SDO (`DataSpace` type missing, `FUNCTIONALITY_NOT_ENABLED: [CdpDataStreams]`, 0 streams) | **Expected, not a bug.** SDO templates ship DC *licensed* but **not enabled**; DC enablement (`QBrix-6-SDO-DataCloud-PostSpin`) is **opt-in per org** and **async** by design (capacity control) — a Q-Brix that "completed" may never have kicked it off | Run/re-run the DC enablement brix (see `../00-prerequisites/qbrix-programmatic-execution.md`); it's a long async op. **Verify enablement via the `DataSpace` type test + `sf data360 data-stream list`**, NOT the Demo Boost tracking log (async enablement bypasses it) — see `../00-prerequisites/qbrix-verify-provisioning.md` |
-| Stream creation succeeds but DLO has 0 rows | Stream was never synced | Go to UI and click Run |
+| Stream creation succeeds but DLO has 0 rows | Stream was never synced | Sync it via Step 3 Method A (set `RefreshFrequency`, let one cycle land, reset to `NONE`). UI Run is the Method B fallback. |
 | `--api-version` errors on segment create | Wrong or missing API version | Always use `--api-version 64.0` |
 | IR run fails | No ContactPointEmail data exists | Ensure Contact.Email is mapped to ssot__ContactPointEmail__dlm and synced |
 
@@ -642,9 +642,13 @@ the VERIFY blocks instead.
 
 | Step | Why it needs UI |
 |------|-----------------|
-| Data stream sync (Step 3) | Platform limitation: SalesforceDotCom connector blocks non-interactive mode. Every API approach fails. |
-| Data Cloud provisioning | Org-level enablement done during SDO creation. |
+| Data Cloud enablement (PostSpin) | Org-level, async, opt-in per org — kicked off by the enablement Q-Brix, not scriptable inline. See the troubleshooting row above. |
 | Initial DMO mapping setup | Usually pre-configured in SDOs. If missing, may require UI for complex multi-object mappings. |
+| Scheduled Calculated Insights (`publishScheduleInterval` > 0) | The schedule start-date field name is undocumented; create with `"0"` (on-demand) and run manually. |
+
+> **Data stream sync is NOT on this list.** The SalesforceDotCom connector blocks the on-demand *run*
+> action, but Step 3 **Method A** hydrates streams programmatically via the `RefreshFrequency`
+> schedule — no UI. Only fall back to Method B (browser) if that sObject write is ever rejected.
 
 ---
 

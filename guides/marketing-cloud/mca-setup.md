@@ -53,11 +53,16 @@ does not track it.
 > Assisted Setup → **Basic Settings** → the "Enable Marketing Cloud" tile reads **Enabled** (with
 > its sub-tasks Completed and a Data Space bound). Do **not** conclude "MCA not enabled" from
 > `INVALID_TYPE` on names like `MarketingCampaign` / `MarketingEmail` / `ScheduledCommunication` —
-> **MC-Next / on-core does not create those objects**, so their absence proves nothing. The objects
-> MC-Next actually provisions include `MarketingForm`, `MarketingLink`, `MarketingConfiguration`,
-> `MarketingTriggerConfig`, `MarketingAppExtension`, and `BroadcastCommunication`. (Type-existence
+> **MC-Next / on-core does not create those objects**, so their absence proves nothing. If you must
+> probe by type, use the objects MC-Next actually provisions on an enabled org: **`MarketingForm`**,
+> **`BroadcastCommunication`**, and **`ContactPointConsent`** are reliable positives. (Type-existence
 > is a valid provisioning test only when you probe the *right* type — a TYPE-MISSING result on a
 > guessed name is not evidence.)
+>
+> ⚠️ **Do NOT use `MarketingConfiguration` as the sentinel.** It comes back TYPE-MISSING even on
+> orgs where MCA is fully enabled, so a 404 on it is a false negative — it will make you conclude
+> "not enabled" when it is. The Basic Settings page (above) is the authoritative check; type probes
+> are only a secondary signal and only with the reliable names.
 
 ---
 
@@ -399,24 +404,31 @@ sf api request rest "/services/data/v66.0/ssot/identity-resolutions" -o <org> --
 
 ---
 
-### Step 6: Create Data Graph (UI — browser automation required)
+### Step 6: Create Data Graph (PROGRAMMATIC — CLI works)
 
 > **This is the CANONICAL Data Graph** for MCA personalization. MCE+ should reuse it rather than
 > creating its own (see sequencing note at the top). Its concrete name/ID/status for the current
 > org lives in `org-state/<alias>.md`.
+>
+> **⚠️ The single source of truth for building this graph is now `mce-plus-setup.md` Step 7** — it
+> documents the working, verified programmatic path (`sf data360 data-graph create -f <def.json>` →
+> `status: ready`) with all payload gotchas and the shipped definition file. Follow that; this
+> section is retained only for the field-schema reference and the legacy UI recipe below.
 
-> **Known Issue — API is broken for batch graphs.** The SSOT `/ssot/data-graphs` POST endpoint
-> returns a server-side NPE for `type: 1` (batch) graphs, so both the CLI and REST paths fail.
-> **Create via the UI** (browser automation). The reverse-engineered API schema below is kept for
-> reference only — do not re-attempt programmatic creation until the NPE is fixed upstream.
+> **⚠️ CORRECTION — the batch-graph API is NOT broken. `sf data360 data-graph create` works.**
+> An earlier version of this guide reported a server-side NPE on `type: 1` (batch) graphs and told
+> you to build via the UI. That is **no longer accurate**: a batch graph was created programmatically
+> to `status: ready` (see `mce-plus-setup.md` Step 7 and `org-state/<alias>.md`). The NPE seen earlier
+> traced to a **malformed payload** (a node missing its `type` field — see the MCE+ Step 7
+> gotchas), not a platform bug. **Build via the CLI path in `mce-plus-setup.md` Step 7.** The schema
+> notes below remain useful reference; the "confirmed broken / do not re-attempt" framing does not.
 
 **Prerequisite**: Step 5 complete (Unified Individual exists)
 
-**Why browser automation**: The SSOT Data Graph API (`POST /ssot/data-graphs`) has a confirmed server-side null pointer exception bug for `type: 1` (batch) graphs. The CLI `sf data360 data-graph create` passes through to this broken API. The only working path is UI creation.
+### API field-name reference (from reverse-engineering the payload):
 
-### API Findings (DO NOT RE-ATTEMPT — confirmed broken):
-
-The correct field names for the API were reverse-engineered by probing:
+The correct field names for the API were reverse-engineered by probing. **Note the `type`-field
+requirement on every node** — its earlier absence, not the endpoint, caused the NPE:
 ```json
 {
   "label": "Marketing Content Personalization",
@@ -448,10 +460,17 @@ The correct field names for the API were reverse-engineered by probing:
 - `dataSpaceName` (capital S) → "Unrecognized field"
 - `type: "INDIVIDUAL"` or any string → "Value does not match expected type"
 - Field objects with `name`, `fieldName`, `apiName` → "Unrecognized field"
-- Type 1 always returns `INTERNAL_ERROR: null` (Java NPE in `CdpDataGraphSourceInputRepresentation.getFields().stream()`)
-- Type 0 requires `prefetchPreference` but that field name is unknown
+- ~~Type 1 always returns `INTERNAL_ERROR: null`~~ — **RESOLVED.** The NPE
+  (`CdpDataGraphSourceInputRepresentation.getFields().stream()`) fired because a node was **missing
+  its `type` field**, not because `type: 1` is unsupported. Give every node (root + relateds) a
+  `type` (`derived`/`bridge`/`standard`/`custom`/`calculated`) and the batch graph builds. See
+  `mce-plus-setup.md` Step 7 payload gotchas.
+- Type 0 (real-time) requires `prefetchPreference` but that field name is unknown (batch is what MCA
+  personalization needs anyway)
 
-### Manual UI Creation (REQUIRED — automation blocked on Add button interaction):
+### Manual UI Creation (FALLBACK ONLY — prefer the CLI path in `mce-plus-setup.md` Step 7):
+
+Use this legacy UI recipe only if the CLI create is ever rejected on some future org.
 
 **Direct URL** (log in first, then navigate):
 ```
@@ -605,9 +624,11 @@ sf data360 data-graph metadata -o <org> 2>/dev/null
 ```
 
 ### Pitfalls:
-- **API is BROKEN** for type 1 graphs — do not waste time retrying programmatic creation
+- **Every node needs a `type` field** — omitting it triggers the NPE that was long mistaken for a
+  broken type-1 API. With `type` set on all nodes, the CLI builds type-1 (batch) graphs fine (see
+  `mce-plus-setup.md` Step 7).
 - Data Graph requires Unified Individual to exist (Step 5 must complete first)
-- The correct unified DMO name is `UnifiedIndividual__dlm` (from IR "Main" ruleset reconciliation rules)
+- The correct unified DMO name follows your canonical ruleset (e.g. `UnifiedssotIndividual<suffix>__dlm`, or `UnifiedIndividual__dlm`) — match what your published IR ruleset produced
 - `name` field max 30 characters
 - The graph refresh is ~30 minutes by default (configurable to daily/weekly)
 - Full MCA personalization needs the graph linked in Basic Settings (UI step after creation)
@@ -670,8 +691,21 @@ automation). Go straight to the slug.
 1. Setup → Marketing Cloud → Marketing Features → Marketing Performance
 2. Verify prerequisites are completed
 3. Click "Install"
-4. Wait 3-5 minutes
-5. Once installed → Click "Go to Permission Set" → assign to users
+4. Wait ~10 minutes (the guide says 3–5, but real installs have run ~10)
+5. Once installed → Click "Go to Permission Set" → assign to users (API name
+   `TableauEinsteinIncludedAppBusinessUser` — NOT what the UI label suggests)
+
+> ⚠️ **The install status display is misleading — read it carefully before assuming failure:**
+> - The main-page **progress bar can appear stale / stuck** (e.g. frozen at ~65%). Switch to the
+>   "Marketing Performance" tab (or refresh / click into the "Create Marketing Performance" event
+>   row) to see real progress — do NOT re-click Install because the bar looks stuck (re-clicking is
+>   the credit-consuming action).
+> - A **successful install does not report 100% of tasks** — expect a handful of **non-blocking
+>   warnings** (a completed run has landed with ~9 warnings and a couple percent of tasks not
+>   "successful"). Near-100% with only warnings = success; it does not need a redo.
+> - Full progress-signal detail and the completion landmarks are in
+>   `reference/mca-official-guide-reference.md` (Step 7). This is a **billing-impacting** click —
+>   verify it isn't already installed first (see the ⚠️ note above), then a human confirms it.
 
 ### What it creates:
 - "Marketing Performance" tab in the Marketing app
@@ -819,10 +853,12 @@ exception). Here's exactly how:
 - **Key finding**: Account IR requires `rulesetId` max 4 chars (e.g., "Acct") and `matchMethodType: "exact"` (NOT `exactnormalized` for account name fields)
 - **Browser step**: After IR runs successfully, navigate to Basic Settings → Configure Identity Resolution Rulesets section → select both unified objects from dropdowns
 
-#### Step 6: Data Graph — API broken, needs browser automation
-- **Method attempted**: `sf data360 data-graph create` CLI + direct SSOT REST API
-- **Known Issue**: server-side NPE bug in `/ssot/data-graphs` POST endpoint for type 1 (batch) graphs
-- **Fallback**: use browser automation to create via UI (Data Cloud app → Data Graphs → New)
+#### Step 6: Data Graph — PROGRAMMATIC (CLI works)
+- **Method**: `sf data360 data-graph create -f <def.json>` → builds to `status: ready`
+- **The earlier "NPE / API broken" report was a misdiagnosis**: the NPE came from a node missing its
+  `type` field, not the endpoint. Give every node a `type` and type-1 (batch) graphs build fine.
+- **Canonical build path + payload gotchas**: `mce-plus-setup.md` Step 7. **Fallback** (only if the
+  CLI is ever rejected): browser UI (Data Cloud app → Data Graphs → New).
 - **Key finding**: the correct API field names were reverse-engineered (see Step 6 section above) but the server crashes with `INTERNAL_ERROR: null` regardless of payload for type 1 graphs
 
 ---
@@ -836,7 +872,7 @@ exception). Here's exactly how:
 | 3. Enable Marketing Cloud | NO | YES | Browser automation (MCP) |
 | 4. Deploy Data Kits | NO | YES | Browser automation (MCP) |
 | 5. Identity Resolution | NO | YES | `sf api request rest` + browser for Basic Settings |
-| 6. Data Graph | NO | YES (browser) | ❌ API broken — browser automation required |
+| 6. Data Graph | NO | YES (CLI) | ✅ `sf data360 data-graph create -f <def.json>` (every node needs `type`); UI is fallback. See `mce-plus-setup.md` Step 7 |
 | 7. Scoring Model | PARTIAL (🙋 last screen) | Wizard YES, ruleset picker NO | Agent drives wizard to Screen 2; ruleset comboboxes are shadow-DOM (invisible to a11y tree) → **human picks rulesets + clicks Create/Publish** |
 | 8. Marketing Performance | NO | VERIFY-then-HUMAN | Verify not-already-installed first; the **Install** click is billing-impacting → hand to a human (see Step 8 warning) |
 | 9. Einstein Features | NO | LIKELY YES | Browser automation (MCP) — TBD |
@@ -942,7 +978,7 @@ If you navigate directly to a Setup URL slug and get "Page not found":
 | Data Kit deployment errors on Flow kit | Known intermittent issue | Click "Retry" — it only reruns failed kits |
 | Identity Resolution returns empty | ContactPointEmail has no data | Verify `ssot__ContactPointEmail__dlm` has records |
 | Data Graph creation fails (API) | No Unified Individual exists | Complete IR (Step 5) first |
-| Data Graph API returns `INTERNAL_ERROR: null` | Server-side NPE bug in SSOT `/data-graphs` POST for type 1 | Use browser automation UI instead — API is broken as of 2026-06-30 |
+| Data Graph API returns `INTERNAL_ERROR: null` | A node in the payload is **missing its `type` field** (NOT a platform bug — this was long misdiagnosed as a broken type-1 API) | Add `type` to every node (root + relateds): `derived`/`bridge`/`standard`/`custom`/`calculated`. Then `sf data360 data-graph create -f <def.json>` builds. See `mce-plus-setup.md` Step 7 |
 | Data Graph API "Unrecognized field" | Wrong field names (see Step 6 for correct schema) | Use: `name`, `label`, `dataspaceName` (lowercase s), `type` (integer), `primaryObjectName`, `sourceObject.name`, `sourceFieldName` |
 | Data Graph API "DataspaceName required" | Using `dataSpaceName` (capital S) or omitting field | Use `dataspaceName` (all lowercase 's' in space) |
 | Marketing Performance install greyed out | Data Kits not yet deployed | Wait for Step 4 to complete |

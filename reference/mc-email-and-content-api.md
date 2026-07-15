@@ -2,13 +2,17 @@
 
 > Comprehensive guide for creating emails, templates, data extensions, automations, 
 > transactional sends, event-driven journey entry, and more — all programmatically.
-> Tested June 2026 against an SDO. **ALL CAPABILITIES VERIFIED WORKING.**
+> The API shapes below were exercised end-to-end against a reference SDO (June 2026).
+> **Org-agnostic reference** — the *methods* are reusable; any concrete IDs, GUIDs, and
+> counts for a specific org live in `org-state/<alias>.md`, never here. Available scopes
+> vary by Installed Package config, so verify yours (see `reference/mc-api-access.md`).
 
 ---
 
-## Scope Summary (99 scopes total)
+## Scope Summary
 
-Key scopes available:
+Typical scopes available on a marketing-enabled BU (confirm yours against the token's
+`scope` claim — see `reference/mc-api-access.md` for the discovery recipe):
 ```
 saved_content_read saved_content_write    — Content Builder (emails, templates, assets)
 email_read email_send email_write          — Email sending
@@ -45,12 +49,12 @@ Full access — no restrictions.
 | **Transactional Sends** | ✅ Working | REST | See critical config below |
 | **Fire Events (Journey Entry)** | ✅ Working | REST | Data types must match DE schema |
 | **Automations** | ✅ Working | REST | Create/list/manage |
-| **Subscribers** | ✅ Working | SOAP | 2500+ in SDO |
+| **Subscribers** | ✅ Working | SOAP | Retrieve via SOAP `Subscriber` |
 | **Send Tracking** | ✅ Working | SOAP+REST | Historical send data |
-| **Triggered Send Defs** | ✅ Working | SOAP | 17 existing in SDO |
-| **Templates** | ✅ Working | REST | 15 existing in SDO |
-| **Lists** | ✅ Working | SOAP | All Subscribers ID: 16705 |
-| **Platform Endpoints** | ✅ Working | REST | 9 service endpoints |
+| **Triggered Send Defs** | ✅ Working | SOAP | Pre-seeded set varies by BU |
+| **Templates** | ✅ Working | REST | Pre-seeded set varies by BU |
+| **Lists** | ✅ Working | SOAP | Discover IDs via SOAP `List` retrieve |
+| **Platform Endpoints** | ✅ Working | REST | Service endpoints from `/platform/v1/tokenContext` |
 | **SMS/MobileConnect** | ⚠️ No short codes | REST | API accessible but no codes provisioned |
 | **Audiences/Segments** | ⚠️ 404 | REST | Endpoint not configured in SDO |
 | **Contact REST API** | ⚠️ Limited | REST | Create returns "FAIL" but doesn't error |
@@ -87,7 +91,7 @@ Type 208 (`htmlemail`) is display-only in Content Builder but **FAILS validation
     "name": "templatebasedemail",
     "id": 207
   },
-  "category": {"id": 716404},
+  "category": {"id": <contentFolderId>},
   "data": {
     "email": {
       "options": {
@@ -191,11 +195,11 @@ POST /asset/v1/content/categories
 
 {
   "name": "My Folder Name",
-  "parentId": 466941
+  "parentId": <rootFolderId>
 }
 ```
 
-**IMPORTANT**: `parentId: 0` does NOT work. Use `466941` as the root Content Builder folder (or query existing folders to find the right parent).
+**IMPORTANT**: `parentId: 0` does NOT work. Use your BU's actual root Content Builder folder ID (discover via `GET /asset/v1/content/categories` — see "Per-org reference data" above) or query existing folders to find the right parent.
 
 ### Search/Filter Assets
 
@@ -203,7 +207,7 @@ POST /asset/v1/content/categories
 GET /asset/v1/content/assets?$filter=name%20like%20'Claude%25'
 GET /asset/v1/content/assets?$filter=assetType.id%20eq%20208
 GET /asset/v1/content/assets?$orderBy=modifiedDate%20desc&$pageSize=10
-GET /asset/v1/content/assets?$filter=category.id%20eq%20716404
+GET /asset/v1/content/assets?$filter=category.id%20eq%20<contentFolderId>
 ```
 
 ---
@@ -227,8 +231,8 @@ POST {rest_url}/messaging/v1/email/definitions
     "customerKey": "{content_builder_email_customerKey}"
   },
   "subscriptions": {
-    "list": "All Subscribers - 466907",
-    "dataExtension": "6B0A9921-BA6D-4BCB-8FB9-03A9EDBC8816",
+    "list": "All Subscribers - <allSubscribersListNumber>",
+    "dataExtension": "<trackingDeGuid>",
     "autoAddSubscriber": true,
     "updateSubscriber": true
   },
@@ -240,7 +244,7 @@ POST {rest_url}/messaging/v1/email/definitions
 
 **Common failure**: Using just `"list": "All Subscribers"` without the ID fails validation. Always use the format: `"All Subscribers - {listId}"`.
 
-The `dataExtension` GUID `6B0A9921-BA6D-4BCB-8FB9-03A9EDBC8816` is the standard SDO tracking DE.
+The `dataExtension` GUID is your BU's tracking DE (a Sendable DE named for tracking sends). Discover it via a SOAP `Retrieve` on `DataExtension` filtered by name, or `GET /data/v1/customobjects`. Each BU has its own — do not hardcode.
 
 ### Send Transactional Email
 
@@ -406,7 +410,7 @@ Returns `items[]` with `keys` and `values` for each row.
 </RetrieveRequest>
 ```
 
-Current SDO has 61 Data Extensions.
+The DE count is per-BU — retrieve the live list rather than assuming a count.
 
 ---
 
@@ -457,7 +461,7 @@ GET {rest_url}/automation/v1/automations
 </RetrieveRequest>
 ```
 
-SDO has 2500+ active subscribers pre-loaded.
+A fresh BU typically has some pre-loaded subscribers; retrieve the live count via the `Subscriber` object rather than assuming one.
 
 ### Lists
 
@@ -470,9 +474,9 @@ SDO has 2500+ active subscribers pre-loaded.
 </RetrieveRequest>
 ```
 
-Key lists:
-- `All Subscribers` — ID: 16705 (used in send definitions as "466907" subscriber list number)
-- `Test List` — ID: 20867
+Key lists (IDs are per-BU — discover yours via the `List` retrieve above):
+- `All Subscribers` — the default list every BU has. Note it exposes **two** identifiers: the SOAP `List.ID` and the "subscriber list number" used in send-definition `subscriptions.list` (`"All Subscribers - <number>"`). They differ — capture both from your BU.
+- Additional lists (e.g. a test list) vary by BU.
 
 ---
 
@@ -634,38 +638,23 @@ SOAP URL: `https://{subdomain}.soap.marketingcloudapis.com/Service.asmx`
 
 ---
 
-## SDO Reference Data
+## Per-org reference data — discover it, don't inherit it
 
-### Key IDs
-| Item | Value |
-|------|-------|
-| All Subscribers List ID (for send defs) | `466907` |
-| All Subscribers List ID (SOAP) | `16705` |
-| Tracking Data Extension GUID | `6B0A9921-BA6D-4BCB-8FB9-03A9EDBC8816` |
-| Root Content Builder Folder ID | `466941` |
-| Claude Demo Assets Folder ID | `716404` |
-| Total Subscribers | 2500+ |
-| Total Data Extensions | 61 |
-| Total Templates | 15 |
-| Total Event Definitions | 10 |
-| Total Triggered Send Defs | 17 |
+The concrete values a send/journey needs — the **All Subscribers List ID**, the **Tracking
+Data Extension GUID**, **Content Builder folder IDs**, and the customer keys/IDs of any assets
+you create — are **per-BU** and belong in `org-state/<alias>.md`, not here. Using another org's
+values will fail (wrong list, "Category object is invalid", missing DE). Discover yours:
 
-### Proven Working Assets (Created by Claude)
-| Asset | Type | ID | Customer Key |
-|-------|------|----|-------------|
-| Welcome Email (Display) | htmlemail (208) | 217436 | 45520d66-6f77-4651-94d9-508a84ba3c14 |
-| Product Education (Display) | htmlemail (208) | 217437 | bf669247-587a-436f-905c-35a915b2f9bd |
-| Welcome V3 (Sendable) | templatebasedemail (207) | 217440 | b2baf29a-c6ef-4071-ae2f-a2134a17ee0f |
-| Re-engagement Email | templatebasedemail (207) | 217445 | (in folder 716404) |
-| Header Block | htmlblock (197) | 217441 | 8e66ed0c-a0a9-4b2e-a052-823dd4211614 |
-| Footer Block | htmlblock (197) | 217442 | 97657134-6589-4297-ac6d-1b03aa59e453 |
-| CTA Button Block | codesnippetblock (220) | 217443 | 719b9a5a-3c3f-42ee-9141-c841d905e034 |
-| Test Image | png (28) | 217444 | (published URL available) |
-| FinServ Contacts DE | DataExtension | — | claude-finserv-contacts |
-| Journey Entry Contacts DE | DataExtension | — | claude-demo-journey-contacts |
-| Welcome Transactional V4 | Send Definition | — | claude-welcome-transactional-v4 |
-| Nightly Contact Sync | Automation | 599c7826... | — |
-| Daily Data Refresh | Automation | 4fa1e721... | — |
+| Item you need | How to discover it (this BU) |
+|------|------|
+| All Subscribers List ID (REST send defs) | SOAP `Retrieve > List` where `ListName = 'All Subscribers'` → use its `ID`; the REST send-def form is `"All Subscribers - <id>"` |
+| Tracking Data Extension GUID | SOAP `Retrieve > DataExtension` filtered to your tracking DE → `ObjectID` |
+| Root Content Builder folder ID | REST `GET /asset/v1/content/categories` → the root category `id` (needed as `parentId` when creating assets; `parentId: 0` fails with "Category object is invalid") |
+| Your created assets (IDs + customer keys) | REST `GET /asset/v1/content/assets` (filter by name/type); record the ones your demo depends on in `org-state/<alias>.md` |
+
+> **Asset-type gotcha (org-agnostic, keep in mind):** sendable emails must be **type 207**
+> (`templatebasedemail`) with a full `data.email` block — **type 208** (`htmlemail`, display-only)
+> fails send validation. See "Common Errors & Fixes" below.
 
 ---
 
@@ -691,9 +680,9 @@ SOAP URL: `https://{subdomain}.soap.marketingcloudapis.com/Service.asmx`
 | Error | Cause | Fix |
 |-------|-------|-----|
 | `email_does_not_pass_validation` | Email is type 208 or missing `data.email` | Use type 207 with full `data.email` block |
-| `Category object is invalid` | Used `parentId: 0` | Use actual folder ID (466941 for root) |
+| `Category object is invalid` | Used `parentId: 0` | Use your BU's actual root folder ID (discover via `GET /asset/v1/content/categories`) |
 | `No base64-encoded bytes provided` | Image asset without `file` field | Include base64-encoded image data in `file` |
 | `Field 'x' value does not match type` | Wrong data type in event fire | Match types exactly (Number = numeric, not string) |
 | `Required Event Data fields are missing` | Missing fields in event fire | Include ALL fields defined in the DE schema |
 | `EventDefinitionKey not found` | Wrong key or doesn't exist | Use `GET /interaction/v1/eventDefinitions` to find valid keys |
-| Send def works as "New" but not "Active" | Missing list ID or DE in subscriptions | Include full `"All Subscribers - 466907"` and DE GUID |
+| Send def works as "New" but not "Active" | Missing list ID or DE in subscriptions | Include the full `"All Subscribers - <listId>"` string (your BU's list ID) and the tracking DE GUID |

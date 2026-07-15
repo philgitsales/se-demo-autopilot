@@ -33,9 +33,11 @@ sf project retrieve start -d force-app -o <org>
 ## Notes / gotchas
 
 - **These definitions create the streams; they do not run them.** After deploy, streams land
-  dormant — running them is the browser-UI step in `guides/data-cloud/data-cloud.md` Step 3
-  (the `SalesforceDotCom` connector can't be run headless). `DataCloudSync.cls` is the Apex
-  escape hatch for the `ContactProfile` stream specifically.
+  dormant. Hydrate them **headlessly** via `guides/data-cloud/data-cloud.md` Step 3 **Method A** —
+  set the stream's `RefreshFrequency` off `NONE` and let the platform scheduler sync it, then reset
+  to `NONE`. The `SalesforceDotCom` connector blocks only the on-demand *run* action; the *schedule*
+  is not blocked, so no browser is needed (the UI run is the Method B fallback). `DataCloudSync.cls`
+  is a separate Apex escape hatch for the `ContactProfile` stream specifically.
 - **Org-agnostic — verified no leaks.** The metadata references logical connector/source names
   (`SalesforceDotCom_Home`, `Salesforce_Home`), not tenant IDs or instance hosts, so it's safe in
   this zone. If you ever add metadata that embeds an org ID or instance host, it does NOT belong

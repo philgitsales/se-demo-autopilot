@@ -5,16 +5,18 @@
 > it **orders and links** the detailed product guides rather than duplicating their steps. Each
 > linked guide owns its own commands, gotchas, and VERIFY blocks.
 >
-> **STUB STATUS — partially validated, not yet proven end-to-end.** The order below is
-> colleague-confirmed (2026-07-07) but has **not yet been proven by a single clean fresh-SDO run in
-> this sequence** — the reference org was built partly out of order (see the sequencing notes in the
-> MCE+ guide and `org-state/<alias>.md`). A live verification pass HAS confirmed: Phase 0 (prereqs),
-> the Q-Brix DLO→DMO model for CRM/DC + MCA, **Phase 1 CRM-stream hydration (via the programmatic
-> schedule method — see Phase 1 below)**, and the Phase 3 MCE+ connector-stream deploy all hold.
-> **NOT yet built:** the canonical Individual + Account IR rulesets and the Data Graph (Phase 2's
-> identity half), and Phase 4 activation. Treat the order as authoritative and the per-phase
-> "expected on a Q-Brix org" notes as provisional until a fresh run confirms them. Concrete per-org
-> status/counts live in `org-state/<alias>.md`, never here.
+> **STATUS — validated through modeling; only Phase 4 activation unproven end-to-end.** The order
+> below is colleague-confirmed (2026-07-07) and has now been **executed and verified through Phase 3
+> on a live SDO** (though built partly out of order on the reference org — see the sequencing notes
+> in the MCE+ guide). A live pass has confirmed **Phase 0** (prereqs), the Q-Brix DLO→DMO model for
+> CRM/DC + MCA, **Phase 1** CRM-stream hydration (via the programmatic schedule method — see Phase 1),
+> **Phase 2** — the **canonical Individual IR ruleset is PUBLISHED**, the **canonical Data Graph is
+> built (`status: ready`) and wired into Basic Personalization** (Account IR is the one Phase-2 piece
+> still to build on the reference org), and **Phase 3** MCE+ connector-stream deploy. **The one part
+> NOT yet proven end-to-end is Phase 4 (DC → MC activation)** — see its section for the exact
+> mechanics (7M4-vs-9cg config ID, `POST /sobjects/ActivationTarget`, the email/`contactPointsConfig`
+> caveat) that must still be validated on a clean run. Concrete per-org status/counts live in
+> `org-state/<alias>.md`, never here.
 
 ---
 
@@ -40,6 +42,27 @@ match rule and engagement relateds *into* those — never parallel.
 > canonical `ssot__*__dlm`, not a parallel DMO). The ordering rule therefore does **not** apply to
 > DMO mapping; it applies to the ruleset/graph. See the Known Issue in
 > `guides/marketing-cloud/mce-plus-setup.md`.
+
+---
+
+## What needs a human (plan for these up front)
+
+Most of this build is agent-executable via the MCP → CLI → browser fallback chain. A handful of
+steps are **hard human gates** — an agent can prepare/verify around them, but a person must act.
+Know them before you start so they don't stall a run:
+
+| Gate | Phase | Why a human | What the agent still does |
+|---|---|---|---|
+| **SF CLI login** (`sf org login web`) | 0 | Interactive browser OAuth | Everything after, on the stored session |
+| **MC OAuth + MFA** (MCE connection Step 3) | 3 | MC login + MFA in browser; bot submissions rejected | Drives the wizard up to the credential step; resumes after |
+| **MCA license request** (Slack workflow) | 2 | Workflow form rejects bot submissions | Drafts the request text; **often pre-granted on a Q-Brix — verify first** |
+| **Scoring Model ruleset picker** | 2 | Shadow-DOM comboboxes the a11y tree can't reach | Drives the wizard to the ruleset screen; human picks + clicks Create/Publish |
+| **Marketing Performance Install click** | 2 & 3 | Billing-impacting; button unresponsive to automation | Verifies it isn't already installed; human confirms the click |
+| **Basic Personalization Data-Graph dropdown** | 2 | UI dropdown selection (browser automation not yet proven) | Builds the graph programmatically; human selects it in the dropdown |
+
+> **On a Q-Brix'd SDO, verify before acting on the license/enablement gates** — licenses, perm sets,
+> data kits, and MC enablement are often already provisioned, turning those steps into checklist
+> verifies rather than actions. Each phase's guide has the VERIFY block.
 
 ---
 
@@ -82,9 +105,10 @@ segments → Calculated Insights.
 **Gate to Phase 2 (shape of success — re-derive via each guide's VERIFY block):**
 - **All demo-relevant CRM pull streams run to SUCCESS** — no *needed* stream at `lastRunStatus=NONE`.
   (Streams whose DMOs the marketing stack doesn't consume — e.g. service/survey/user objects — may be
-  left dormant by design; record which were run vs. skipped in `org-state/<alias>.md`.) Note the 40
-  MCE+ `sfmc_*` connector streams are invisible to `/ssot/data-streams`; account for them separately —
-  115 total vs. 75 REST-visible.
+  left dormant by design; record which were run vs. skipped in `org-state/<alias>.md`.) **Note the
+  MCE+ `sfmc_*` connector streams are invisible to `/ssot/data-streams`** — the REST list undercounts
+  the true total, so account for the connector streams separately (concrete counts per org →
+  `org-state/<alias>.md`).
 - **Core profile DMOs populated** (`count > 0` — use `SELECT COUNT(*) c FROM "ssot__…__dlm"`;
   `COUNT(Id)` fails on DMOs): Individual, Account, ContactPointEmail, ContactPointPhone,
   ContactPointAddress all `> 0` once the Account/Contact/Lead pull streams have run.
@@ -103,7 +127,7 @@ Record concrete counts/IDs in `org-state/<alias>.md`.
 
 | Do | Guide |
 |---|---|
-| Full MCA setup (licenses → perm sets → enable MC → data kits → **canonical IR + Data Graph** → consent → flows → agent) | `guides/marketing-cloud/mca-setup.md` |
+| Full MCA setup (licenses → perm sets → enable MC → data kits → **canonical IR + Data Graph** → Scoring Model → Marketing Performance → Einstein → Campaign Agent) | `guides/marketing-cloud/mca-setup.md` |
 
 > **On a Q-Brix'd SDO, the *enablement* half of this phase is a verification checklist** — licenses,
 > perm sets, data kits, and the MC-enabled data space are usually pre-provisioned. **But the Q-Brix
@@ -151,16 +175,29 @@ activation BU provisioned (`sfmc_<MID>`); data-space mapping set.
 
 ---
 
-## Phase 4 — DC → MC Activation
+## Phase 4 — DC → MC Activation  ← the one phase NOT yet proven end-to-end
 
 Wire Data Cloud segments out to Marketing Cloud Data Extensions for sends/journeys.
 
 | Do | Guide |
 |---|---|
-| Create the activation target, activate a segment, verify the DE fills | `guides/data-cloud/data-cloud-to-marketing-cloud.md` |
+| Create the activation target, build + publish a segment, create + publish the activation, verify the DE fills | `guides/data-cloud/data-cloud-to-marketing-cloud.md` |
 
-**Gate to done:** an activation target exists on the `7M4` connection config (not the `9cg`
-MktDataConnection — see the guide), a test segment activates, and rows land in the MC DE.
+**The mechanics that bite here (all detailed in the guide + `reference/data-cloud-mc-connector-notes.md`):**
+- **Use the `7M4`-prefix `DataConConfigurationId`, NOT the `9cg` MktDataConnection ID.** The `9cg`
+  produces a target that saves but fails activation with `"Could not get activation target"`.
+- **Create the target via `POST /sobjects/ActivationTarget`** (works) — the `/ssot/activation-targets`
+  REST endpoint fails with `"Required Marketing Cloud Connector Details are not present"`.
+- **The segment must be published with member count > 0** before activation.
+- **To get email into the DE, create the activation in the Data Cloud UI** — the SSOT API silently
+  strips `contactPointsConfig`, so API-created activations land with no email column.
+- **Expect a 2–8h lag** before rows populate the MC DE — don't treat an empty DE as failure too soon.
+
+**Gate to done:** an activation target exists on the `7M4` connection config, a test segment
+(members > 0) activates, and rows land in the MC DE (with email if built via UI).
+
+> **Sequencing note:** this phase depends on Phase 2's canonical Individual DMO being hydrated
+> (segments need members) and Phase 3's SSOT connection + activation BU. It is the natural last step.
 
 ---
 

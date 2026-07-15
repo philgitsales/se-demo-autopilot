@@ -1,11 +1,15 @@
-# Q-Brix SDO Baseline Audit
+# Q-Brix SDO Baseline — what a Demo Boost + MCA Q-Brix ships
 
-> **Org:** `qbrix_sdo` (`storm.87f555d72a0e6b@salesforce.com`)
-> **Org ID:** `00DKa00000feW6HMAU`
-> **Instance:** `https://storm-87f555d72a0e6b.my.salesforce.com`
-> **API Version:** 67.0
-> **Audited:** 2026-07-03
-> **Q-Brix Applied:** Demo Boost + Marketing Cloud Advanced
+> ⚠️ **This is a point-in-time snapshot of ONE Q-Brix SDO, kept for its reusable value: *what a
+> "Demo Boost + Marketing Cloud Advanced" Q-Brix provisions* (the breadth) and *what it leaves for
+> you to build* (the depth). It is NOT live state for any current org.**
+>
+> - **Every count and ID below is illustrative** (observed on one reference SDO — yours will differ).
+>   Do not inherit them. Re-derive live values for your org from `org-state/<alias>.md` (advisory)
+>   and the org itself (source of truth).
+> - **To capture your own org's identity** (org ID, instance host, username, API version, data-space
+>   ID): `sf org display -o <alias>` and `sf data query -o <alias> --query "SELECT Id,Name FROM DataSpace"`.
+> - **Q-Brix applied here:** Demo Boost + Marketing Cloud Advanced.
 
 ---
 
@@ -30,8 +34,8 @@ Q-Brix provisioned a **heavily pre-configured SDO** with 68 installed packages, 
 ### Data Space
 | Field | Value |
 |---|---|
-| Name | `default` |
-| ID | `0vhKa000000ktrAIAQ` |
+| Name | `default` (Q-Brix ships the default data space) |
+| ID | *(per-org — `SELECT Id FROM DataSpace WHERE Name='default'`)* |
 | Status | Active |
 
 ### Data Streams (75 total)
@@ -52,7 +56,10 @@ All using `SalesforceDotCom` connector in `INGEST` mode:
 | **Other** | Prospect |
 
 ### Identity Resolution
-**NOT CONFIGURED** — API returns 404 (no rulesets exist)
+**Q-Brix ships no IR ruleset** — on this snapshot the ruleset API returned 404 (none existed).
+This is expected: IR match/reconcile rules are depth work you build yourself (one canonical
+Individual ruleset — see `guides/data-cloud/identity-resolution.md`). Verify for your org rather
+than assuming; a 404 from the connect endpoint means "none published yet," not an error.
 
 ### Segments
 **NONE** — 0 segments created
@@ -65,7 +72,11 @@ All using `SalesforceDotCom` connector in `INGEST` mode:
 Counts distinct devices with APP_OPEN engagement in last 30 days.
 
 ### Data Model Objects
-**0 returned via API** — May need to be published/created via UI, or the data lake objects auto-generated from streams aren't exposed the same way.
+This snapshot returned **0 DMOs via the API query used at the time** — but that was a query/visibility
+artifact, **not** proof DMOs are absent. Standard `ssot__` DMOs are provisioned with Data Cloud and
+hydrate as streams map to them; they are queryable as `ssot__*__dlm` objects. **Do not conclude "no
+DMOs" from an empty list** — verify with the recipe in `guides/data-cloud/data-model.md` (list DMOs,
+check row counts) before assuming anything needs manual publish.
 
 ### Activation Targets (DC → MC)
 **NONE** — No activation targets configured. The MC connection has not been established at the Data Cloud level.
@@ -95,8 +106,12 @@ Counts distinct devices with APP_OPEN engagement in last 30 days.
 ### What's NOT Set Up
 - MC Connect (DC ↔ MC data flow) not established
 - No activation targets
-- No journeys, data extensions, or content visible via DC APIs
-- MC Business Unit mapping not configured in Data Cloud
+- MC Business Unit not yet mapped as an activation target in Data Cloud
+
+> Note: MC journeys, data extensions, and content live in the **Marketing Cloud** tenant, not in
+> Data Cloud — they are not expected to be "visible via DC APIs" and their absence there says nothing
+> about MC content. Query MC content through the MC REST/SOAP APIs (see
+> `reference/mc-email-and-content-api.md`).
 
 ---
 
@@ -253,18 +268,23 @@ Roseburg Products, Gusto Manufacturing, Harmon Consulting, AJC Corporation, Meri
 
 ---
 
-## Comparison: Q-Brix vs. Manual Setup (phil_master_sdo)
+## Comparison: Q-Brix vs. a hand-built org
 
-| Area | Manual (phil_master_sdo) | Q-Brix (qbrix_sdo) |
+*(Counts are illustrative — one Q-Brix SDO vs. one manually-built reference org. The pattern is the
+takeaway, not the numbers.)*
+
+| Area | Hand-built (manual) | Q-Brix (Demo Boost + MCA) |
 |---|---|---|
-| Data streams | ~10 (manually added) | 75 (pre-configured) |
-| Identity Resolution | Configured + published (2,126 profiles) | Not configured |
-| Segments | Created manually | None |
-| Activation Targets | 1 configured (pk_test_mc) | None |
-| Permission Sets | Manually assigned (hit blockers) | 130+ pre-assigned |
-| MC Connector | Installed + connected | Installed, not connected |
-| Demo Data | Less | More (91 accounts, 685 opps) |
-| Installed Packages | Fewer | 68 packages |
-| Scoring Setup | Blocked at Step 8 | Not attempted |
+| Data streams | few (added by hand) | many (pre-configured, ~dozens) |
+| Identity Resolution | built + published by hand | none shipped — you build it |
+| Segments | created by hand | none |
+| Activation Targets | configured by hand | none |
+| Permission Sets | assigned by hand (hit blockers) | extensive set pre-assigned |
+| MC Connector | installed + connected | installed, not connected |
+| Demo Data | less | more (accounts, opps, cases, etc.) |
+| Installed Packages | fewer | many (dozens) |
+| Scoring Setup | historically blocked at UMI step | not attempted |
 
-**Key Insight:** Q-Brix does the *breadth* work (packages, permissions, data streams, demo data) but skips the *depth* work (IR rules, segments, MC connection, activations). Our automation should focus on depth.
+**Key Insight:** Q-Brix does the *breadth* work (packages, permissions, data streams, demo data) but
+skips the *depth* work (IR rules, segments, MC connection, activations). Our automation should focus
+on depth. This is the durable takeaway — the specific counts above are not.

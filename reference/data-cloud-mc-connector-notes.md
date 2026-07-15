@@ -1,8 +1,13 @@
-# Data Cloud → Marketing Cloud Connector — Lessons & Guide
+# Data Cloud → Marketing Cloud Connector — SObject mechanics & gotchas
 
-> Hard-won knowledge from hands-on testing against an SDO (June 2026).
-> Use this as your reference when connecting Data Cloud to Marketing Cloud Engagement.
-> This enables segments built in Data Cloud to be activated (sent) to Marketing Cloud.
+> Reference for the **connector's SObject schema and API behavior** (`MktDataConnection`,
+> `ActivationTarget`, credentials). This enables segments built in Data Cloud to be activated (sent)
+> to Marketing Cloud.
+>
+> **For the end-to-end activation procedure** (create connection → find the `7M4` config ID → create
+> activation target → publish → verify in MC), follow the canonical guide:
+> **`guides/data-cloud/data-cloud-to-marketing-cloud.md`**. This file is the schema/gotcha companion
+> to that guide; where they ever disagree, the guide + the org win.
 
 ---
 
@@ -52,9 +57,12 @@ The MC Engagement connector uses several Salesforce objects working together:
 ┌────────────────────────────┐
 │  ActivationTarget          │
 │  (SObject)                 │
-│  - Links to connection     │
+│  - Links to connection via │
+│    DataConConfigurationId  │
+│    (7M4 prefix, NOT 9cg)   │
 │  - Defines MC target type  │
-│  - Created via UI only     │
+│  - Create via sObject API  │
+│    OR UI (see guide)       │
 └────────────────────────────┘
 ```
 
@@ -81,9 +89,15 @@ sf data query --query "SELECT Id, DeveloperName, MasterLabel, ConnectionState, D
 
 Expected result: `ConnectionState = ACTIVE`, `IsSentosEnabled = True`
 
-### Step 3: Create Activation Target (UI Only)
+### Step 3: Create Activation Target
 
-Navigate to Data Cloud app → Activation Targets → New → Select Marketing Cloud.
+Two paths — see `guides/data-cloud/data-cloud-to-marketing-cloud.md` for the full procedure:
+- **sObject API (works):** `POST /sobjects/ActivationTarget` with the **`7M4`-prefix
+  `DataConConfigurationId`** (NOT the `9cg` MktDataConnection ID — that produces a broken target).
+- **UI:** Data Cloud app → Activation Targets → New → Marketing Cloud.
+
+> **To include email in the published DE, use the UI.** The SSOT API silently strips
+> `contactPointsConfig`, so API-created activations land with `contactPoints: []` (no email).
 
 ---
 
@@ -144,7 +158,7 @@ Defines where segments can be sent.
 | Field | Type | Notes |
 |-------|------|-------|
 | MasterLabel | String | Display name |
-| DataConConfigurationId | Reference | Link to MktDataConnection |
+| DataConConfigurationId | Reference | **The `7M4`-prefix internal config ID — NOT the `9cg` MktDataConnection ID.** Using the `9cg` ID creates a target that looks valid but fails activation with `"Could not get activation target"`. |
 | ConnectionType | Picklist | `SalesforceMarketingCloud`, `AmazonS3`, etc. |
 | TargetType | Picklist | `DE` (Data Extension), `MCMA` (MC Marketing Audience) |
 | TargetStatus | Picklist | `ACTIVE`, `INACTIVE`, `PROCESSING`, `ERROR` |
@@ -153,7 +167,11 @@ Defines where segments can be sent.
 | DataSpaceId | Reference | Data space association |
 | PlatformName | String | Platform identifier |
 
-**Cannot be created via DML/SOQL** — returns `INSUFFICIENT_ACCESS`. Must be created through the Data Cloud UI.
+**Creation:** the **`/ssot/activation-targets` REST API fails** (`"Required Marketing Cloud Connector
+Details are not present"`), but a **direct `POST /sobjects/ActivationTarget` works** provided you pass
+the correct `7M4`-prefix `DataConConfigurationId`. The UI also works. See
+`guides/data-cloud/data-cloud-to-marketing-cloud.md` Step 2. (Older notes here said "UI only" — that
+predated the sObject-API discovery; it is no longer accurate.)
 
 ---
 
@@ -197,16 +215,37 @@ Returns:
 sf api request rest "/services/data/v67.0/ssot/activation-targets" --target-org <org>
 ```
 
-### Create Activation Target (Data Cloud API — partial)
+### Create Activation Target
+
+**❌ The `/ssot/activation-targets` REST path does NOT work:**
 
 ```bash
 sf api request rest "/services/data/v67.0/ssot/activation-targets" \
   --method POST \
   --body '{"name":"Target Name","platformType":"SalesforceMarketingCloud","connector":{"name":"Connection Name"}}' \
   --target-org <org>
+# → "Required Marketing Cloud Connector Details are not present"
 ```
 
-**Known issue**: Returns `"Required Marketing Cloud Connector Details are not present"` even with valid connection name. The MC connector details are stored internally by the wizard and aren't exposed via the API. **Use the Data Cloud UI to create activation targets.**
+**✅ The direct sObject API DOES work** — pass the `7M4`-prefix `DataConConfigurationId`:
+
+```bash
+# 1. Find the 7M4 config ID (present after the Step-1 wizard connection exists):
+sf data query -q "SELECT DataConConfigurationId FROM ActivationTarget WHERE ConnectionType = 'SalesforceMarketingCloud' LIMIT 1" -o <org> --json
+# (if no target exists yet, the 7M4 ID is created by the Step-1 connection — see the guide for
+#  alternate discovery routes)
+
+# 2. Create the target:
+sf api request rest "/services/data/v67.0/sobjects/ActivationTarget" -o <org> --method POST --body '{
+  "MasterLabel": "Target Name",
+  "ConnectionType": "SalesforceMarketingCloud",
+  "TargetType": "DE",
+  "DataConConfigurationId": "<7M4_CONFIG_ID>"
+}'
+```
+
+Full procedure (including publishing and the email/`contactPointsConfig` caveat) is in
+**`guides/data-cloud/data-cloud-to-marketing-cloud.md`**.
 
 ### Query Data Spaces
 
@@ -281,15 +320,26 @@ These were deployed to support the connection but may not be strictly required i
 **Tested names that ALL fail**: namedCredential, clientId, accessKey, username, password, secret, key, credential, connection, subdomain, endpoint, baseUrl, instanceUrl, tssd, mid, accountId, authToken, oauthToken, accessToken, token, apiKey, externalCredential, namedCredentialId
 **Solution**: Don't try to create credential records for MC connections. Use the wizard UI.
 
-### 2. ActivationTarget creation via DML fails
-**Error**: `"insufficient access rights on cross-reference id"`
-**Cause**: ActivationTarget creation is restricted to the Data Cloud internal service
-**Solution**: Create activation targets through the Data Cloud UI only
+### 2. ActivationTarget creation fails with the wrong config ID
+**Error**: `"insufficient access rights on cross-reference id"` (early attempts), or a target that
+saves but later fails activation with `"Could not get activation target"`.
+**Cause**: Passing the **`9cg` MktDataConnection ID** as `DataConConfigurationId`. That is the wrong
+record.
+**Solution**: Use the **`7M4`-prefix `DataConConfigurationId`** with `POST /sobjects/ActivationTarget`
+(see API Operations above). The sObject API path works; the SSOT REST path does not.
 
-### 3. SSOT API activation-targets POST needs wizard-stored details
+### 3. SSOT API `/ssot/activation-targets` POST needs wizard-stored details
 **Error**: `"Required Marketing Cloud Connector Details are not present"`
-**Cause**: The wizard stores MC auth details in an internal format not accessible via API
-**Solution**: Use the Data Cloud UI to create activation targets after wizard completion
+**Cause**: The wizard stores MC auth details in an internal format the SSOT REST endpoint can't read.
+**Solution**: Don't use the `/ssot/activation-targets` REST endpoint for creation. Use
+`POST /sobjects/ActivationTarget` with the `7M4` config ID, or the Data Cloud UI.
+
+### 3b. `contactPointsConfig` (email) is silently stripped by the API
+**Symptom**: You pass `contactPointsConfig` when creating the activation, but the GET response shows
+`contactPoints: []` and the published DE has no email column.
+**Cause**: The SSOT activation API strips `contactPointsConfig` on POST.
+**Solution**: Create the activation via the **Data Cloud UI** when you need email in the DE — UI-created
+activations include the EmailAddress field with `IsSendable=true`. Also expect a 2–8h DE-population lag.
 
 ### 4. ExternalRecordIdentifier is read-only
 **Error**: `"Unable to create/update fields: ExternalRecordIdentifier"`
@@ -323,26 +373,21 @@ How to discover your org's values:
 
 ---
 
-## What's Working (as of June 26, 2026)
+## The activation sequence (org-agnostic)
 
-- [x] MC Engagement wizard connection created and **Active**
-- [x] MktDataConnection record is ACTIVE with IsSentosEnabled=True
-- [x] Named Credential deployed with MC client credentials
-- [x] External Credential + Auth Provider deployed
-- [x] Wizard Step 1 "Enter Credentials" completed successfully
-- [ ] Activation Target creation (requires Data Cloud UI)
-- [ ] Segment creation (requires Data Cloud UI or data model setup)
-- [ ] End-to-end segment → MC activation test
+The end-to-end path, in order. **Track which steps are done for your org in `org-state/<alias>.md`**
+— this reference does not hold live status.
 
----
+1. **Create the MC Engagement connection** via the wizard (Step 1 above) → `MktDataConnection` ACTIVE,
+   `IsSentosEnabled=True`.
+2. **Find the `7M4`-prefix `DataConConfigurationId`** (created alongside the connection).
+3. **Create the Activation Target** — `POST /sobjects/ActivationTarget` with the `7M4` ID, or via UI
+   (UI required if you need email in the DE).
+4. **Build & publish a segment** on a hydrated DMO (`ssot__Individual__dlm`) with member count > 0.
+5. **Create the activation** targeting the activation target, and publish it.
+6. **Verify in MC** that the DE/audience appeared (expect a 2–8h population lag).
 
-## Next Steps
-
-1. **Open Data Cloud app** (App Launcher → "Data Cloud")
-2. **Create an Activation Target** for Marketing Cloud (Activation Targets → New → Marketing Cloud)
-3. **Create a test segment** (requires at least one data model object with individuals)
-4. **Activate the segment** to the MC target
-5. **Verify in MC** that the audience/DE appeared
+Full procedure with commands: **`guides/data-cloud/data-cloud-to-marketing-cloud.md`**.
 
 ---
 
